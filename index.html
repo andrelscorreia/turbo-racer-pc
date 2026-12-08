@@ -181,6 +181,46 @@ canvas {
   cursor: pointer;
   text-decoration: none;
 }
+.mode-select-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.mode-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+.seg-btn {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #cbd5e1;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.seg-btn:hover { background: rgba(255, 255, 255, 0.15); }
+.seg-btn.active {
+  background: #facc15;
+  color: #0f172a;
+  border-color: #facc15;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.4);
+}
+body.is-preview #tv-bar,
+body.is-preview .overlay {
+  display: none !important;
+}
+body.is-preview canvas {
+  object-fit: cover !important;
+  width: 100% !important;
+  height: 100% !important;
+}
 </style>
 </head>
 <body>
@@ -192,6 +232,7 @@ canvas {
     <span class="tv-title">TURBO RACER</span>
     <span class="tv-code">SALA <span id="bar-code">----</span></span>
     <span id="bar-status" class="tv-status">Aguardando celular...</span>
+    <button id="btn-mode-toggle" type="button" class="hud-btn">Duração: 2 min</button>
     <button id="btn-toggle-qr" type="button" class="hud-btn">QR Code</button>
     <button id="btn-music" type="button" class="hud-btn">Música: Turbo Racer ♫</button>
   </div>
@@ -204,6 +245,15 @@ canvas {
       <div id="qrcode-container" class="qr-box"></div>
       <div class="qr-room-label">CÓDIGO DA SALA</div>
       <div id="modal-code" class="qr-room-digits">----</div>
+
+      <!-- Seletor de Duração -->
+      <div class="mode-select-wrap">
+        <span class="mode-label">Duração:</span>
+        <button type="button" class="seg-btn active" data-mode="2min">2 min</button>
+        <button type="button" class="seg-btn" data-mode="4min">4 min</button>
+        <button type="button" class="seg-btn" data-mode="arcade">Arcade (Sem Fim)</button>
+      </div>
+
       <div class="qr-actions">
         <a id="open-ctrl-link" href="controle.html" target="_blank" rel="noopener noreferrer" class="btn-secondary">Abrir Controle</a>
         <button id="btn-close-qr" type="button" class="btn-primary">Jogar Agora</button>
@@ -727,9 +777,33 @@ function newWorld() {
   ensure();
 }
 
+let selectedMode = '2min';
+try {
+  const savedMode = localStorage.getItem('turboracer_mode');
+  if (savedMode && ['2min', '4min', 'arcade'].includes(savedMode)) {
+    selectedMode = savedMode;
+  }
+} catch (_) {}
+
+function applySelectedMode(mode) {
+  selectedMode = mode;
+  try { localStorage.setItem('turboracer_mode', mode); } catch (_) {}
+  const btnModeToggle = document.getElementById('btn-mode-toggle');
+  if (btnModeToggle) {
+    btnModeToggle.textContent = mode === '2min' ? 'Duração: 2 min' : mode === '4min' ? 'Duração: 4 min' : 'Duração: Arcade';
+  }
+  document.querySelectorAll('.seg-btn[data-mode]').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === mode);
+  });
+}
+
 function startGame() {
   initAudio(); newWorld();
-  speed = 0; playerX = 0; steerV = 0; timeLeft = 50; cd = 3.6; bonus = 0; overtakes = 0; combo = 0; comboT = 0; nitroCount = 3; nitroT = 0;
+  speed = 0; playerX = 0; steerV = 0;
+  if (selectedMode === '2min') timeLeft = 120;
+  else if (selectedMode === '4min') timeLeft = 240;
+  else timeLeft = 50;
+  cd = 3.6; bonus = 0; overtakes = 0; combo = 0; comboT = 0; nitroCount = 3; nitroT = 0;
   cpBonus = 35; cpCount = 0; finished = 0; timeUp = false; particles = []; popups = []; newRec = false; zoneShown = 0; hitCd = 0; shake = 0;
   state = 'play'; paused = false;
   qrModalEl.classList.add('hidden');
@@ -872,6 +946,10 @@ function step() {
   if (isPreviewMode) {
     timeLeft = 99999;
     timeUp = false;
+    if (frame % 480 === 180) {
+      nitroCount = 3;
+      tryNitro();
+    }
   } else if (racing) {
     timeLeft -= dt;
     if (timeLeft <= 0) { timeLeft = 0; timeUp = true; }
@@ -911,9 +989,18 @@ function step() {
   for (let i = prevIdx; i <= curIdx; i++) {
     const s = getSeg(i); if (!s) continue;
     if (i > prevIdx && s.cp === 2) {
-      timeLeft += cpBonus; bonus += 500; cpCount++;
-      popup('CHECKPOINT', '+' + cpBonus + ' s   +500', '#7dff7a'); snd('cp');
-      cpBonus = Math.max(22, cpBonus - 1);
+      if (selectedMode === 'arcade') {
+        timeLeft += cpBonus;
+        bonus += 500;
+        popup('CHECKPOINT', '+' + cpBonus + ' s   +500', '#7dff7a');
+        cpBonus = Math.max(22, cpBonus - 1);
+      } else {
+        bonus += 1000;
+        nitroCount = Math.min(5, nitroCount + 1);
+        popup('CHECKPOINT!', '+1000 PTS · +1 NITRO', '#7dff7a');
+      }
+      cpCount++;
+      snd('cp');
     }
     for (const sp of s.sprites) {
       if (sp.t === 'nitro') {
@@ -1232,8 +1319,16 @@ function drawHUD() {
   txt('PONTOS ' + String(total()).padStart(5, '0'), 14, 28, '#fff', 'left', 20);
   txt('REC ' + String(Math.max(best, total())).padStart(5, '0'), 14, 50, '#fde68a', 'left', 14);
   const lowT = timeLeft < 10 && state === 'play' && cd <= 0;
-  txt('TEMPO', W / 2, 24, lowT && ((frame >> 3) & 1) ? '#ff5a5a' : '#fff', 'center', 14);
-  txt(timeLeft.toFixed(1), W / 2, 52, lowT ? '#ff5a5a' : '#ffe14a', 'center', 34, 'rgba(0,0,0,.7)', 'italic bold');
+  const timeLabel = selectedMode === 'arcade' ? 'TEMPO ARCADE' : selectedMode === '2min' ? 'TEMPO (2 MIN)' : 'TEMPO (4 MIN)';
+  txt(timeLabel, W / 2, 24, lowT && ((frame >> 3) & 1) ? '#ff5a5a' : '#fff', 'center', 14);
+  let timeStr = timeLeft.toFixed(1);
+  if (timeLeft >= 60) {
+    const mins = Math.floor(timeLeft / 60);
+    const secs = Math.floor(timeLeft % 60);
+    const tenths = Math.floor((timeLeft % 1) * 10);
+    timeStr = `${mins}:${String(secs).padStart(2, '0')}.${tenths}`;
+  }
+  txt(timeStr, W / 2, 52, lowT ? '#ff5a5a' : '#ffe14a', 'center', 34, 'rgba(0,0,0,.7)', 'italic bold');
 
   // Velocímetro
   const kmh = Math.round(speed / MAXS * 240);
@@ -1365,9 +1460,11 @@ function render() {
     txt('Pontos: ' + total(), W / 2, 184, '#fff', 'center', 26);
     txt(meters() + ' m  |  ' + overtakes + ' ultrapassagens  |  ' + cpCount + ' checkpoints', W / 2, 214, '#cfd8e8', 'center', 15);
     txt(newRec ? 'NOVO RECORDE!' : 'Recorde: ' + best, W / 2, 256, '#fde68a', 'center', 24);
+    const modeName = selectedMode === '2min' ? 'Modo Familiar: 2 Minutos' : selectedMode === '4min' ? 'Modo Familiar: 4 Minutos' : 'Modo: Arcade Sem Fim';
+    txt(modeName, W / 2, 284, '#93c5fd', 'center', 15);
     if (overAge > 45) {
-      txt('ENTER / Espaço no PC ou START no celular: jogar de novo', W / 2, 320, '#fff', 'center', 16);
-      txt('ESC: voltar ao menu', W / 2, 346, '#ccc', 'center', 14);
+      txt('ENTER / Espaço no PC ou START no celular: jogar de novo', W / 2, 328, '#fff', 'center', 16);
+      txt('ESC: voltar ao menu', W / 2, 354, '#ccc', 'center', 14);
     }
   }
 }
@@ -1430,8 +1527,29 @@ btnMusic.addEventListener('click', () => {
   btnMusic.textContent = musicEnabled ? 'Música: Turbo Racer ♫' : 'Música: Muda';
 });
 
+const btnModeToggle = document.getElementById('btn-mode-toggle');
+if (btnModeToggle) {
+  btnModeToggle.addEventListener('click', () => {
+    initAudio();
+    const modes = ['2min', '4min', 'arcade'];
+    const nextIdx = (modes.indexOf(selectedMode) + 1) % modes.length;
+    applySelectedMode(modes[nextIdx]);
+  });
+}
+
+document.querySelectorAll('.seg-btn[data-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    initAudio();
+    const m = btn.getAttribute('data-mode');
+    if (m) applySelectedMode(m);
+  });
+});
+
+applySelectedMode(selectedMode);
+
 /* ---------- inicialização ---------- */
 if (isPreviewMode) {
+  document.body.classList.add('is-preview');
   const tvBar = document.getElementById('tv-bar');
   if (tvBar) tvBar.style.display = 'none';
   if (qrModalEl) qrModalEl.style.display = 'none';
