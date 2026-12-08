@@ -1,782 +1,1461 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Fute-Play · Canto do Sossego — Futebol Arcade 2v2</title>
-    <meta
-      name="description"
-      content="Fute-Play no Canto do Sossego: jogo 3D de futebol arcade 2 contra 2 com Three.js, física com tombos cômicos e controles no celular via QR Code."
-    />
-    <meta property="og:title" content="Fute-Play · Canto do Sossego — Futebol Arcade 2v2" />
-    <meta
-      property="og:description"
-      content="Fute-Play no Canto do Sossego: futebol 3D arcade 2 contra 2 com controles de SNES no celular via QR Code."
-    />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
-
-    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.4.7/dist/peerjs.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-
-    <style>
-      :root {
-        --bg-deep: #091224;
-        --surface: rgba(13, 22, 42, 0.93);
-        --border-subtle: rgba(255, 255, 255, 0.12);
-        --blue-team: #2563eb;
-        --blue-glow: rgba(59, 130, 246, 0.35);
-        --red-team: #dc2626;
-        --red-glow: rgba(239, 68, 68, 0.35);
-        --gold: #facc15;
-      }
-
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-
-      html,
-      body {
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
-        background: var(--bg-deep);
-        color: #f8fafc;
-        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-        -webkit-font-smoothing: antialiased;
-      }
-
-      #canvas-mount {
-        position: fixed;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        z-index: 1;
-      }
-
-      .hud-layer {
-        position: fixed;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        z-index: 10;
-        pointer-events: none;
-      }
-
-      .interactive {
-        pointer-events: auto;
-      }
-
-      .hidden {
-        display: none !important;
-      }
-
-      /* Placar Digital no Topo */
-      .scoreboard-wrap {
-        position: fixed;
-        top: 16px;
-        left: 50%;
-        transform: translateX(-50%);
-        display: flex;
-        align-items: center;
-        background: rgba(10, 17, 34, 0.94);
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        border-radius: 12px;
-        padding: 6px 14px;
-        gap: 14px;
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-      }
-
-      .team-score-block {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-
-      .team-bar {
-        width: 5px;
-        height: 30px;
-        border-radius: 3px;
-      }
-      .team-bar.blue {
-        background: #3b82f6;
-      }
-      .team-bar.red {
-        background: #ef4444;
-      }
-
-      .team-name {
-        font-family: 'Barlow Condensed', sans-serif;
-        font-size: 20px;
-        font-weight: 800;
-        letter-spacing: 0.04em;
-        white-space: nowrap;
-      }
-
-      .score-digit {
-        font-family: 'JetBrains Mono', monospace;
-        font-variant-numeric: tabular-nums;
-        font-size: 28px;
-        font-weight: 700;
-        min-width: 28px;
-        text-align: center;
-        color: #ffffff;
-      }
-
-      .clock-box {
-        font-family: 'JetBrains Mono', monospace;
-        font-variant-numeric: tabular-nums;
-        font-size: 20px;
-        font-weight: 700;
-        color: var(--gold);
-        padding: 4px 12px;
-        border-left: 1px solid rgba(255, 255, 255, 0.12);
-        border-right: 1px solid rgba(255, 255, 255, 0.12);
-        white-space: nowrap;
-      }
-
-      /* Banner de Gol */
-      .goal-banner {
-        position: fixed;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%) scale(1);
-        background: rgba(9, 15, 30, 0.95);
-        border: 2px solid var(--gold);
-        border-radius: 16px;
-        padding: 22px 48px;
-        text-align: center;
-        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
-        animation: goalPop 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-      }
-
-      @keyframes goalPop {
-        0% {
-          opacity: 0;
-          transform: translate(-50%, -50%) scale(0.75);
-        }
-        100% {
-          opacity: 1;
-          transform: translate(-50%, -50%) scale(1);
-        }
-      }
-
-      .goal-title {
-        font-family: 'Barlow Condensed', sans-serif;
-        font-size: 68px;
-        font-weight: 900;
-        line-height: 1;
-        color: var(--gold);
-        letter-spacing: 0.05em;
-      }
-
-      .goal-sub {
-        margin-top: 8px;
-        font-size: 18px;
-        font-weight: 700;
-        color: #e2e8f0;
-      }
-
-      /* Tela Inicial (Lobby QR Code) */
-      .overlay-backdrop {
-        position: fixed;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        background: rgba(7, 13, 27, 0.72);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 24px;
-      }
-
-      .lobby-card {
-        width: 100%;
-        max-width: 1040px;
-        background: var(--surface);
-        border: 1px solid var(--border-subtle);
-        border-radius: 20px;
-        padding: 28px 32px;
-        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
-      }
-
-      .lobby-header {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 16px;
-        padding-bottom: 20px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      }
-
-      .lobby-title {
-        font-family: 'Barlow Condensed', sans-serif;
-        font-size: 40px;
-        font-weight: 900;
-        letter-spacing: 0.02em;
-        line-height: 1;
-        color: #ffffff;
-      }
-
-      .lobby-subtitle {
-        font-size: 14px;
-        color: #94a3b8;
-      }
-
-      .lobby-grid {
-        display: grid;
-        grid-template-columns: 360px 1fr;
-        gap: 32px;
-        margin-top: 24px;
-        align-items: stretch;
-      }
-
-      @media (max-width: 860px) {
-        .lobby-grid {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      .qr-panel {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        background: rgba(15, 23, 42, 0.85);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 16px;
-        padding: 22px;
-        text-align: center;
-      }
-
-      .qr-frame {
-        background: #ffffff;
-        padding: 14px;
-        border-radius: 12px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 228px;
-        min-height: 228px;
-      }
-
-      .room-code-label {
-        margin-top: 16px;
-        font-size: 12px;
-        font-weight: 700;
-        color: #94a3b8;
-        letter-spacing: 0.06em;
-      }
-
-      .room-code-digits {
-        margin-top: 4px;
-        font-family: 'JetBrains Mono', monospace;
-        font-variant-numeric: tabular-nums;
-        font-size: 38px;
-        font-weight: 700;
-        letter-spacing: 0.18em;
-        color: var(--gold);
-      }
-
-      .qr-help {
-        margin-top: 8px;
-        font-size: 13px;
-        color: #cbd5e1;
-        line-height: 1.45;
-      }
-
-      .qr-actions {
-        margin-top: 12px;
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-        justify-content: center;
-      }
-
-      .link-btn {
-        font-size: 12px;
-        font-weight: 600;
-        color: #93c5fd;
-        background: rgba(37, 99, 235, 0.16);
-        border: 1px solid rgba(59, 130, 246, 0.32);
-        border-radius: 8px;
-        padding: 7px 12px;
-        text-decoration: none;
-        cursor: pointer;
-        white-space: nowrap;
-        transition: background 0.15s ease;
-      }
-      .link-btn:hover {
-        background: rgba(37, 99, 235, 0.28);
-      }
-
-      .slots-panel {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        gap: 20px;
-      }
-
-      .teams-columns {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 16px;
-      }
-
-      .team-col-title {
-        font-family: 'Barlow Condensed', sans-serif;
-        font-size: 20px;
-        font-weight: 800;
-        margin-bottom: 10px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .team-col-title.blue {
-        color: #60a5fa;
-      }
-      .team-col-title.red {
-        color: #f87171;
-      }
-
-      .player-slot {
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        background: rgba(15, 23, 42, 0.72);
-        border-radius: 12px;
-        padding: 14px 16px;
-        margin-bottom: 10px;
-        transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
-      }
-
-      .player-slot.connected.blue {
-        border-color: #3b82f6;
-        background: rgba(30, 58, 138, 0.55);
-        box-shadow: 0 0 22px var(--blue-glow);
-      }
-
-      .player-slot.connected.red {
-        border-color: #ef4444;
-        background: rgba(127, 29, 29, 0.55);
-        box-shadow: 0 0 22px var(--red-glow);
-      }
-
-      .player-slot.slot-disabled {
-        opacity: 0.36;
-      }
-
-      .slot-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-      }
-
-      .slot-name {
-        font-size: 16px;
-        font-weight: 700;
-        color: #ffffff;
-      }
-
-      .slot-status {
-        font-size: 13px;
-        font-weight: 700;
-        color: #94a3b8;
-      }
-
-      .player-slot.connected .slot-status {
-        color: #4ade80;
-      }
-
-      .slot-sub {
-        margin-top: 4px;
-        font-size: 12px;
-        color: #94a3b8;
-      }
-
-      .match-controls {
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 16px;
-        padding-top: 16px;
-        border-top: 1px solid rgba(255, 255, 255, 0.1);
-        flex-wrap: wrap;
-      }
-
-      .options-stack {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-
-      .duration-group {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
-
-      .duration-label {
-        font-size: 13px;
-        font-weight: 600;
-        color: #cbd5e1;
-        min-width: 56px;
-      }
-
-      .seg-btn {
-        background: rgba(15, 23, 42, 0.8);
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        color: #cbd5e1;
-        padding: 7px 14px;
-        border-radius: 8px;
-        font-size: 13px;
-        font-weight: 700;
-        cursor: pointer;
-        white-space: nowrap;
-      }
-
-      .seg-btn.active {
-        background: #facc15;
-        color: #0f172a;
-        border-color: #facc15;
-      }
-
-      .primary-btn {
-        background: #22c55e;
-        color: #052e16;
-        border: none;
-        border-radius: 12px;
-        padding: 14px 28px;
-        font-size: 16px;
-        font-weight: 800;
-        cursor: pointer;
-        white-space: nowrap;
-        transition: transform 0.12s ease, background 0.15s ease;
-      }
-
-      .primary-btn:hover {
-        background: #4ade80;
-      }
-      .primary-btn:active {
-        transform: scale(0.98);
-      }
-
-      .secondary-btn {
-        background: rgba(30, 41, 59, 0.9);
-        color: #f8fafc;
-        border: 1px solid rgba(255, 255, 255, 0.18);
-        border-radius: 12px;
-        padding: 12px 22px;
-        font-size: 14px;
-        font-weight: 700;
-        cursor: pointer;
-        white-space: nowrap;
-      }
-      .secondary-btn:hover {
-        background: rgba(51, 65, 85, 0.95);
-      }
-
-      .keyboard-note {
-        font-size: 12px;
-        color: #94a3b8;
-        line-height: 1.5;
-      }
-
-      /* Barra discreta inferior durante partida */
-      .bottom-dock {
-        position: fixed;
-        bottom: 14px;
-        left: 50%;
-        transform: translateX(-50%);
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        background: rgba(10, 17, 34, 0.9);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        border-radius: 10px;
-        padding: 6px 14px;
-        font-size: 12px;
-        color: #cbd5e1;
-      }
-
-      .dock-btn {
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        color: #f8fafc;
-        border-radius: 6px;
-        padding: 5px 10px;
-        font-size: 12px;
-        font-weight: 700;
-        cursor: pointer;
-        white-space: nowrap;
-      }
-      .dock-btn:hover {
-        background: rgba(255, 255, 255, 0.16);
-      }
-
-      /* Tela de Fim de Jogo */
-      .fulltime-card {
-        width: 100%;
-        max-width: 560px;
-        background: var(--surface);
-        border: 1px solid var(--border-subtle);
-        border-radius: 20px;
-        padding: 32px;
-        text-align: center;
-        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.7);
-      }
-
-      .fulltime-title {
-        font-family: 'Barlow Condensed', sans-serif;
-        font-size: 46px;
-        font-weight: 900;
-        color: var(--gold);
-      }
-
-      .fulltime-score {
-        margin: 16px 0;
-        font-family: 'JetBrains Mono', monospace;
-        font-variant-numeric: tabular-nums;
-        font-size: 42px;
-        font-weight: 700;
-        color: #ffffff;
-      }
-
-      .stats-row {
-        display: grid;
-        grid-template-columns: 1fr auto 1fr;
-        gap: 12px;
-        padding: 10px 0;
-        border-top: 1px solid rgba(255, 255, 255, 0.08);
-        font-size: 14px;
-        font-variant-numeric: tabular-nums;
-      }
-    </style>
-  </head>
-  <body>
-    <div id="canvas-mount"></div>
-
-    <div class="hud-layer">
-      <!-- Placar Digital no Topo -->
-      <div id="scoreboard" class="scoreboard-wrap hidden">
-        <div class="team-score-block">
-          <div class="team-bar blue"></div>
-          <span class="team-name" style="color: #60a5fa">AZUL</span>
-          <span id="score-blue" class="score-digit">0</span>
-        </div>
-        <div id="match-clock" class="clock-box">03:00</div>
-        <div class="team-score-block">
-          <span id="score-red" class="score-digit">0</span>
-          <span class="team-name" style="color: #f87171">VERMELHO</span>
-          <div class="team-bar red"></div>
-        </div>
-      </div>
-
-      <!-- Banner de Comemoração de Gol -->
-      <div id="goal-banner" class="goal-banner hidden">
-        <div class="goal-title">GOOOOL!</div>
-        <div id="goal-sub" class="goal-sub">Time Azul marcou!</div>
-      </div>
-
-      <!-- Lobby Inicial com QR Code e 4 Slots -->
-      <div id="lobby-overlay" class="overlay-backdrop interactive">
-        <div class="lobby-card">
-          <div class="lobby-header">
-            <div>
-              <h1 class="lobby-title">FUTE-PLAY · FUTEBOL 2v2</h1>
-              <p class="lobby-subtitle">
-                Canto do Sossego · Aponte a câmera do celular para o QR Code e jogue usando seu telefone como controle de SNES.
-              </p>
-            </div>
-            <div style="font-size: 13px; color: #94a3b8; white-space: nowrap">
-              <span id="peer-status-text">Gerando sala...</span>
-            </div>
-          </div>
-
-          <div class="lobby-grid">
-            <div class="qr-panel">
-              <div id="qrcode-container" class="qr-frame"></div>
-              <div class="room-code-label">CÓDIGO DA SALA</div>
-              <div id="room-code-display" class="room-code-digits">----</div>
-              <p class="qr-help">
-                Escaneie o QR Code no celular. Ele abrirá automaticamente o controle conectado nesta partida.
-              </p>
-              <div class="qr-actions">
-                <a
-                  id="open-controller-link"
-                  href="controle.html"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="link-btn"
-                  >Abrir Controle em Nova Aba</a
-                >
-                <button id="copy-link-btn" type="button" class="link-btn">Copiar Link</button>
-              </div>
-            </div>
-
-            <div class="slots-panel">
-              <div class="teams-columns">
-                <div>
-                  <div class="team-col-title blue">Time Azul</div>
-                  <div id="slot-0" class="player-slot blue">
-                    <div class="slot-top">
-                      <span class="slot-name">Jogador 1 · Azul</span>
-                      <span class="slot-status">Aguardando...</span>
-                    </div>
-                    <div class="slot-sub">Vaga livre (ou Bot inteligente)</div>
-                  </div>
-                  <div id="slot-1" class="player-slot blue">
-                    <div class="slot-top">
-                      <span class="slot-name">Jogador 2 · Azul</span>
-                      <span class="slot-status">Aguardando...</span>
-                    </div>
-                    <div class="slot-sub">Vaga livre (ou Bot inteligente)</div>
-                  </div>
-                </div>
-
-                <div>
-                  <div class="team-col-title red">Time Vermelho</div>
-                  <div id="slot-2" class="player-slot red">
-                    <div class="slot-top">
-                      <span class="slot-name">Jogador 3 · Vermelho</span>
-                      <span class="slot-status">Aguardando...</span>
-                    </div>
-                    <div class="slot-sub">Vaga livre (ou Bot inteligente)</div>
-                  </div>
-                  <div id="slot-3" class="player-slot red">
-                    <div class="slot-top">
-                      <span class="slot-name">Jogador 4 · Vermelho</span>
-                      <span class="slot-status">Aguardando...</span>
-                    </div>
-                    <div class="slot-sub">Vaga livre (ou Bot inteligente)</div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="keyboard-note">
-                Sem celular por perto? Vagas vazias serão preenchidas por NPCs automáticos, e você também pode controlar o
-                <strong>J1</strong> pelo teclado (WASD/Setas · Espaço/J: Chute · K: Passe/Pulo · L: Carrinho · U: Finta/Trocar).
-              </div>
-
-              <div class="match-controls">
-                <div class="options-stack">
-                  <div class="duration-group">
-                    <span class="duration-label">Modo:</span>
-                    <button type="button" class="seg-btn" data-mode="1v1">1 contra 1</button>
-                    <button type="button" class="seg-btn active" data-mode="2v2">2 contra 2</button>
-                  </div>
-                  <div class="duration-group">
-                    <span class="duration-label">Tempo:</span>
-                    <button type="button" class="seg-btn" data-mins="2">2 min</button>
-                    <button type="button" class="seg-btn active" data-mins="3">3 min</button>
-                    <button type="button" class="seg-btn" data-mins="5">5 min</button>
-                  </div>
-                  <div class="duration-group">
-                    <span class="duration-label">Goleiro:</span>
-                    <button type="button" class="seg-btn" data-keeper="off">Sem Goleiro</button>
-                    <button type="button" class="seg-btn" data-keeper="easy">Fácil</button>
-                    <button type="button" class="seg-btn active" data-keeper="medium">Médio</button>
-                    <button type="button" class="seg-btn" data-keeper="hard">Difícil</button>
-                  </div>
-                  <div class="duration-group">
-                    <span class="duration-label">Qualidade:</span>
-                    <button type="button" class="seg-btn active" data-quality="auto">Auto</button>
-                    <button type="button" class="seg-btn" data-quality="normal">Normal</button>
-                    <button type="button" class="seg-btn" data-quality="light">Leve (TV)</button>
-                    <button type="button" class="seg-btn" data-quality="ultra">Ultra Leve</button>
-                  </div>
-                </div>
-                <button id="start-match-btn" type="button" class="primary-btn">Iniciar Partida</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Tela de Fim de Jogo -->
-      <div id="fulltime-overlay" class="overlay-backdrop interactive hidden">
-        <div class="fulltime-card">
-          <div id="winner-heading" class="fulltime-title">FIM DE JOGO!</div>
-          <div id="final-score-text" class="fulltime-score">AZUL 0 × 0 VERMELHO</div>
-
-          <div style="margin: 18px 0 24px">
-            <div class="stats-row">
-              <span id="stat-blue-shots" style="color: #60a5fa; font-weight: 700">0</span>
-              <span style="color: #94a3b8">Chutes ao Gol</span>
-              <span id="stat-red-shots" style="color: #f87171; font-weight: 700">0</span>
-            </div>
-            <div class="stats-row">
-              <span id="stat-blue-tackles" style="color: #60a5fa; font-weight: 700">0</span>
-              <span style="color: #94a3b8">Carrinhos</span>
-              <span id="stat-red-tackles" style="color: #f87171; font-weight: 700">0</span>
-            </div>
-          </div>
-
-          <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap">
-            <button id="rematch-btn" type="button" class="primary-btn">Jogar Novamente</button>
-            <button id="back-lobby-btn" type="button" class="secondary-btn">Voltar ao Lobby</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Tela de Pausa com Controles de Brilho e Contraste -->
-      <div id="pause-overlay" class="overlay-backdrop interactive hidden">
-        <div class="fulltime-card" style="max-width: 440px;">
-          <div class="fulltime-title" style="color: #facc15;">JOGO PAUSADO</div>
-          <div style="margin: 20px 0; text-align: left; display: flex; flex-direction: column; gap: 14px;">
-            <div>
-              <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px;">
-                <span>Brilho</span>
-                <span id="brightness-val">100%</span>
-              </div>
-              <input id="brightness-slider" type="range" min="50" max="150" value="100" style="width: 100%; accent-color: #facc15;" />
-            </div>
-            <div>
-              <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px;">
-                <span>Contraste</span>
-                <span id="contrast-val">100%</span>
-              </div>
-              <input id="contrast-slider" type="range" min="50" max="150" value="100" style="width: 100%; accent-color: #facc15;" />
-            </div>
-          </div>
-          <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
-            <button id="resume-btn" type="button" class="primary-btn">Continuar</button>
-            <button id="pause-rematch-btn" type="button" class="secondary-btn">Reiniciar</button>
-            <button id="pause-lobby-btn" type="button" class="secondary-btn">Lobby</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Barra Discreta Durante a Partida -->
-      <div id="match-dock" class="bottom-dock interactive hidden">
-        <button id="keeper-diff-btn" type="button" class="dock-btn">Goleiro: Médio</button>
-        <button id="quality-btn" type="button" class="dock-btn">Gráficos: Auto</button>
-        <button id="toggle-cam-btn" type="button" class="dock-btn">Câmera: FIFA</button>
-        <button id="mute-btn" type="button" class="dock-btn">Som: Ligado</button>
-        <button id="pause-btn" type="button" class="dock-btn">Pausar</button>
-        <button id="lobby-btn" type="button" class="dock-btn">Lobby QR (<span id="mini-code">----</span>)</button>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Turbo Racer · Canto do Sossego — TV & PC</title>
+<meta name="description" content="Turbo Racer no Canto do Sossego: corrida retrô arcade estilo Top Gear jogável no PC ou na TV com celular como controle via QR Code.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.4.7/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: #05070d;
+  overflow: hidden;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #05070d;
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  outline: none;
+}
+
+/* Painel de Conexão TV / QR Code no Topo */
+.tv-bar {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: rgba(10, 17, 34, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  padding: 6px 16px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  z-index: 20;
+}
+.tv-title {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #38bdf8;
+  white-space: nowrap;
+}
+.tv-code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 18px;
+  font-weight: 700;
+  color: #facc15;
+  letter-spacing: 0.1em;
+}
+.tv-status {
+  font-size: 12px;
+  font-weight: 600;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+.tv-status.connected {
+  color: #4ade80;
+}
+.hud-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f8fafc;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hud-btn:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* Modal de QR Code para TV */
+.overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 7, 13, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+  padding: 20px;
+}
+.overlay.hidden { display: none !important; }
+.qr-modal {
+  background: #0d1527;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 20px;
+  padding: 28px 32px;
+  max-width: 520px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8);
+}
+.qr-title {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #38bdf8;
+  margin-bottom: 4px;
+}
+.qr-sub {
+  font-size: 14px;
+  color: #cbd5e1;
+  margin-bottom: 20px;
+}
+.qr-box {
+  background: #fff;
+  padding: 14px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+  min-width: 200px;
+  min-height: 200px;
+}
+.qr-room-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #94a3b8;
+  letter-spacing: 0.08em;
+}
+.qr-room-digits {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 38px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: #facc15;
+  margin-top: 2px;
+  margin-bottom: 16px;
+}
+.qr-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.btn-primary {
+  background: #22c55e;
+  color: #052e16;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 22px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c" width="800" height="450" tabindex="0"></canvas>
+
+  <!-- Barra de Conexão na TV -->
+  <div id="tv-bar" class="tv-bar">
+    <span class="tv-title">TURBO RACER</span>
+    <span class="tv-code">SALA <span id="bar-code">----</span></span>
+    <span id="bar-status" class="tv-status">Aguardando celular...</span>
+    <button id="btn-toggle-qr" type="button" class="hud-btn">QR Code</button>
+    <button id="btn-music" type="button" class="hud-btn">Música: Turbo Racer ♫</button>
+  </div>
+
+  <!-- Modal do QR Code para Celular (Aparece automaticamente ao abrir na TV/PC) -->
+  <div id="qr-modal" class="overlay">
+    <div class="qr-modal">
+      <div class="qr-title">CONECTE SEU CELULAR</div>
+      <p class="qr-sub">Aponte a câmera para abrir o volante do Turbo Racer ou jogue no PC com as setas.</p>
+      <div id="qrcode-container" class="qr-box"></div>
+      <div class="qr-room-label">CÓDIGO DA SALA</div>
+      <div id="modal-code" class="qr-room-digits">----</div>
+      <div class="qr-actions">
+        <a id="open-ctrl-link" href="controle.html" target="_blank" rel="noopener noreferrer" class="btn-secondary">Abrir Controle</a>
+        <button id="btn-close-qr" type="button" class="btn-primary">Jogar Agora</button>
       </div>
     </div>
+  </div>
+</div>
 
-    <script type="module">
-      import(/* @vite-ignore */ new URL('js/main.js', document.baseURI).href).catch(function (err) {
-        var el = document.getElementById('peer-status-text');
-        if (el) el.textContent = 'Navegador da TV incompatível ou sem WebGL';
-        console.error(err);
+<script>
+(()=>{
+"use strict";
+
+const isPreviewMode = new URLSearchParams(window.location.search).get('preview') === '1';
+const PEER_PREFIX = 'turboracer-';
+
+const W = 800, H = 450, PI = Math.PI, HZ = H / 2;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const barCodeEl = document.getElementById('bar-code');
+const barStatusEl = document.getElementById('bar-status');
+const modalCodeEl = document.getElementById('modal-code');
+const qrModalEl = document.getElementById('qr-modal');
+const qrContainer = document.getElementById('qrcode-container');
+const openCtrlLink = document.getElementById('open-ctrl-link');
+const btnToggleQr = document.getElementById('btn-toggle-qr');
+const btnCloseQr = document.getElementById('btn-close-qr');
+const btnMusic = document.getElementById('btn-music');
+
+/* ---------- utilidades matematicas ---------- */
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+function mulberry(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+let rnd = mulberry(1);
+const rng = (a, b) => a + rnd() * (b - a);
+const pick = a => a[Math.floor(rnd() * a.length)];
+const hash = n => { n = Math.sin(n * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); };
+const hx = c => [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16));
+const mixc = (a, b, t) => {
+  const A = hx(a), B = hx(b);
+  return '#' + A.map((v, i) => {
+    const n = Math.round(v + (B[i] - v) * t);
+    return (n < 16 ? '0' : '') + n.toString(16);
+  }).join('');
+};
+function blend(A, B, t) {
+  const o = {};
+  for (const k in A) o[k] = (typeof A[k] === 'number') ? lerp(A[k], B[k], t) : mixc(A[k], B[k], t);
+  return o;
+}
+function rrect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function circ(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+function poly(x1, y1, x2, y2, x3, y3, x4, y4, c) {
+  ctx.fillStyle = c; ctx.beginPath();
+  ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.lineTo(x4, y4);
+  ctx.closePath(); ctx.fill();
+}
+
+/* ---------- sintetizador Top Gear (Web Audio API) ---------- */
+let ac = null, eng = null;
+let topGearTrack = null;
+let musicEnabled = true;
+
+class TopGearSynth {
+  constructor(audioCtx) {
+    this.ac = audioCtx;
+    this.playing = false;
+    this.bpm = 138;
+    this.stepTime = (60 / this.bpm) / 4; // semicolcheia
+    this.currentStep = 0;
+    this.nextNoteTime = 0;
+    this.timer = null;
+
+    // Master bus
+    this.masterGain = this.ac.createGain();
+    this.masterGain.gain.value = 0.28;
+    this.masterGain.connect(this.ac.destination);
+
+    // Linha de Baixo icônica Top Gear (arpejo em semicolcheias Dm - Bb - C - Dm)
+    this.bassNotes = [
+      // Dm (compassos 1 e 2)
+      73.42, 73.42, 146.83, 73.42, 73.42, 146.83, 73.42, 146.83,
+      73.42, 73.42, 146.83, 73.42, 73.42, 146.83, 73.42, 146.83,
+      // Bb (compassos 3 e 4)
+      58.27, 58.27, 116.54, 58.27, 58.27, 116.54, 58.27, 116.54,
+      58.27, 58.27, 116.54, 58.27, 58.27, 116.54, 58.27, 116.54,
+      // C (compassos 5 e 6)
+      65.41, 65.41, 130.81, 65.41, 65.41, 130.81, 65.41, 130.81,
+      65.41, 65.41, 130.81, 65.41, 65.41, 130.81, 65.41, 130.81,
+      // Dm final (compassos 7 e 8)
+      73.42, 73.42, 146.83, 73.42, 73.42, 146.83, 73.42, 146.83,
+      73.42, 110.00, 146.83, 164.81, 174.61, 220.00, 261.63, 293.66,
+    ];
+
+    // Melodia Top Gear marcante com oitavas e glide
+    // D4=293.66, F4=349.23, G4=392.00, A4=440.00, C5=523.25, D5=587.33, E5=659.25, F5=698.46
+    this.leadScore = {
+      0: 293.66, 4: 349.23, 8: 392.00, 12: 440.00,
+      16: 587.33, 22: 523.25, 26: 440.00, 30: 349.23,
+      32: 293.66, 36: 349.23, 40: 392.00, 44: 440.00,
+      48: 659.25, 54: 587.33, 58: 440.00, 60: 523.25
+    };
+  }
+
+  playKick(t) {
+    const o = this.ac.createOscillator(), g = this.ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(145, t);
+    o.frequency.exponentialRampToValueAtTime(32, t + 0.11);
+    g.gain.setValueAtTime(0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    o.connect(g); g.connect(this.masterGain);
+    o.start(t); o.stop(t + 0.13);
+  }
+
+  playSnare(t) {
+    const dur = 0.14;
+    const n = Math.floor(this.ac.sampleRate * dur);
+    const buf = this.ac.createBuffer(1, n, this.ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = this.ac.createBufferSource();
+    src.buffer = buf;
+    const f = this.ac.createBiquadFilter();
+    f.type = 'highpass'; f.frequency.value = 1100;
+    const g = this.ac.createGain();
+    g.gain.setValueAtTime(0.3, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f); f.connect(g); g.connect(this.masterGain);
+    src.start(t);
+  }
+
+  playBassNote(freq, t) {
+    const o = this.ac.createOscillator();
+    const f = this.ac.createBiquadFilter();
+    const g = this.ac.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(freq, t);
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(1200, t);
+    f.frequency.exponentialRampToValueAtTime(380, t + this.stepTime);
+    g.gain.setValueAtTime(0.24, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + this.stepTime * 0.95);
+    o.connect(f); f.connect(g); g.connect(this.masterGain);
+    o.start(t); o.stop(t + this.stepTime);
+  }
+
+  playLeadNote(freq, t, dur = 0.32) {
+    const o = this.ac.createOscillator();
+    const g = this.ac.createGain();
+    o.type = 'square';
+    o.frequency.setValueAtTime(freq, t);
+    // Vibrato leve
+    const lfo = this.ac.createOscillator();
+    const lfoGain = this.ac.createGain();
+    lfo.frequency.value = 5.5;
+    lfoGain.gain.value = 4.2;
+    lfo.connect(o.frequency);
+    lfo.start(t); lfo.stop(t + dur);
+
+    g.gain.setValueAtTime(0.18, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(this.masterGain);
+    o.start(t); o.stop(t + dur);
+  }
+
+  schedule() {
+    if (!this.playing) return;
+    const lookahead = 0.15;
+    while (this.nextNoteTime < this.ac.currentTime + lookahead) {
+      const stepInLoop = this.currentStep % this.bassNotes.length;
+      const t = this.nextNoteTime;
+
+      // Baixo
+      const bFreq = this.bassNotes[stepInLoop];
+      if (bFreq) this.playBassNote(bFreq, t);
+
+      // Bateria Top Gear
+      const step16 = this.currentStep % 16;
+      if (step16 === 0 || step16 === 8 || step16 === 10) this.playKick(t);
+      if (step16 === 4 || step16 === 12) this.playSnare(t);
+
+      // Melodia
+      const leadStep = this.currentStep % 64;
+      if (this.leadScore[leadStep]) {
+        this.playLeadNote(this.leadScore[leadStep], t, 0.36);
+      }
+
+      this.nextNoteTime += this.stepTime;
+      this.currentStep++;
+    }
+    this.timer = setTimeout(() => this.schedule(), 40);
+  }
+
+  start() {
+    if (this.playing) return;
+    this.playing = true;
+    this.nextNoteTime = this.ac.currentTime + 0.05;
+    this.currentStep = 0;
+    this.schedule();
+  }
+
+  stop() {
+    this.playing = false;
+    clearTimeout(this.timer);
+  }
+
+  setVolume(vol) {
+    if (this.masterGain) this.masterGain.gain.value = vol;
+  }
+}
+
+function initAudio() {
+  if (!ac) {
+    try {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      const o1 = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), g2 = ac.createGain();
+      o1.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 700; g.gain.value = 0; g2.gain.value = .5;
+      o1.connect(f); o2.connect(g2); g2.connect(f); f.connect(g); g.connect(ac.destination);
+      o1.start(); o2.start();
+      eng = { o1, o2, g };
+
+      topGearTrack = new TopGearSynth(ac);
+      if (musicEnabled && !isPreviewMode) {
+        topGearTrack.start();
+      }
+    } catch (e) { ac = null; }
+  }
+  if (ac && ac.state === 'suspended') ac.resume();
+  if (topGearTrack && musicEnabled && !topGearTrack.playing && !isPreviewMode) {
+    topGearTrack.start();
+  }
+}
+
+function tone(f, d, type, v, f2, delay) {
+  if (muted || !ac) return;
+  const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'square'; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(v || .05, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + .02);
+}
+function noise(d, v) {
+  if (muted || !ac) return;
+  const n = Math.floor(ac.sampleRate * d), buf = ac.createBuffer(1, n, ac.sampleRate), da = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) da[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = ac.createBufferSource(), g = ac.createGain();
+  s.buffer = buf; g.gain.value = v; s.connect(g); g.connect(ac.destination); s.start();
+}
+function snd(n) {
+  if (n === 'crash') { noise(.35, .22); tone(120, .3, 'sawtooth', .06, 40); }
+  else if (n === 'nitro') { noise(.7, .12); tone(200, .7, 'sawtooth', .05, 900); }
+  else if (n === 'pass') { tone(880, .07); tone(1175, .1, 'square', .05, 0, .07); }
+  else if (n === 'pick') { tone(660, .08); tone(990, .14, 'square', .05, 0, .08); }
+  else if (n === 'cp') { tone(523, .1); tone(659, .1, 'square', .05, 0, .1); tone(784, .1, 'square', .05, 0, .2); tone(1047, .3, 'square', .05, 0, .3); }
+  else if (n === 'beep') tone(660, .14, 'square', .06);
+  else if (n === 'go') tone(1320, .4, 'square', .07);
+}
+function engineUpdate() {
+  if (!eng || !ac) return;
+  const on = !muted && (state === 'play' || state === 'menu') && !paused;
+  const t = ac.currentTime, pct = speed / MAXS * 5, g = Math.min(4, Math.floor(pct));
+  eng.g.gain.setTargetAtTime(on ? .028 : 0, t, .05);
+  const f = 55 + g * 16 + (pct - g) * 150 + (nitroT > 0 ? 50 : 0);
+  eng.o1.frequency.setTargetAtTime(f, t, .03); eng.o2.frequency.setTargetAtTime(f * .5, t, .03);
+}
+
+/* ---------- constantes do motor 3D ---------- */
+const SEG = 200, ROADW = 2000, CAMH = 1000, DRAWN = 220, LANES = 4;
+const CAMD = 1 / Math.tan((100 / 2) * PI / 180), PLAYERZ = CAMH * CAMD;
+const MAXS = SEG * 60, ACC = MAXS / 4.5, BRK = -MAXS * 1.1, DEC = -MAXS / 5, OFFDEC = -MAXS / 2, OFFLIM = MAXS / 4, CENTRI = .3;
+const FOGD = 3, CARLEN = 520, LANEX = [-.75, -.25, .25, .75];
+const ZL = 1620, PX = SEG / 1.11;
+
+/* ---------- zonas ---------- */
+const ZN = ['FLORESTA', 'DESERTO', 'NEVE', 'CIDADE'];
+const ZONES = [
+ { skyT: '#2f8cff', skyB: '#bfe6ff', grassA: '#2f9e44', grassB: '#2a9040', rumA: '#f2f2f2', rumB: '#d93a3a', roadA: '#62636b', roadB: '#5b5c64', lane: '#f2f2f2', fog: '#bfe6ff', mtn: '#7ea6cf', hill: '#3f8f58', night: 0, city: 0 },
+ { skyT: '#3b86d6', skyB: '#ffd9a3', grassA: '#dcab63', grassB: '#d1a05a', rumA: '#f4e8d2', rumB: '#c4452d', roadA: '#6c6660', roadB: '#66605a', lane: '#f4ead0', fog: '#ffd9a3', mtn: '#cf8f5e', hill: '#b97c47', night: 0, city: 0 },
+ { skyT: '#6aa6e0', skyB: '#eaf5ff', grassA: '#f4f9ff', grassB: '#e6eff9', rumA: '#ffffff', rumB: '#3f78d0', roadA: '#707580', roadB: '#6a6f7a', lane: '#ffffff', fog: '#eaf5ff', mtn: '#b7cbe5', hill: '#dbe7f4', night: 0, city: 0 },
+ { skyT: '#04051a', skyB: '#2c2f80', grassA: '#1d3d2e', grassB: '#183428', rumA: '#d7d9e8', rumB: '#e0368f', roadA: '#2e2f3a', roadB: '#292a34', lane: '#f3e7a0', fog: '#2c2f80', mtn: '#1c2054', hill: '#12163b', night: 1, city: 1 }
+];
+function zonePal(i) {
+  const z = Math.floor(i / ZL), f = (i % ZL) / ZL, A = ZONES[z % 4];
+  return f > .88 ? blend(A, ZONES[(z + 1) % 4], (f - .88) / .12) : A;
+}
+function colorsFor(i) {
+  const P = zonePal(i), d = Math.floor(i / 3) % 2;
+  return { g: d ? P.grassA : P.grassB, r: d ? P.rumA : P.rumB, ro: d ? P.roadA : P.roadB, l: d ? P.lane : null, fog: P.fog, pal: P };
+}
+
+/* ---------- pista infinita ---------- */
+let segs = [], base = 0, cars = [];
+const getSeg = i => segs[i - base];
+const lastY = () => segs.length ? segs[segs.length - 1].p2.world.y : 0;
+function addSegment(curve, y) {
+  const n = base + segs.length;
+  segs.push({
+    index: n,
+    p1: { world: { x: 0, y: lastY(), z: n * SEG }, camera: {}, screen: {} },
+    p2: { world: { x: 0, y: y, z: (n + 1) * SEG }, camera: {}, screen: {} },
+    curve: curve, sprites: [], cars: [], c: colorsFor(n), cp: 0, clip: 0, fog: 1
+  });
+}
+const easeIn = (a, b, p) => a + (b - a) * p * p;
+const easeInOut = (a, b, p) => a + (b - a) * (-Math.cos(p * PI) / 2 + .5);
+function addRoad(enter, hold, leave, curve, y) {
+  const sy = lastY(), ey = sy + (y || 0) * SEG, tot = enter + hold + leave;
+  for (let n = 0; n < enter; n++) addSegment(easeIn(0, curve, n / enter), easeInOut(sy, ey, n / tot));
+  for (let n = 0; n < hold; n++) addSegment(curve, easeInOut(sy, ey, (enter + n) / tot));
+  for (let n = 0; n < leave; n++) addSegment(easeInOut(curve, 0, n / leave), easeInOut(sy, ey, (enter + hold + n) / tot));
+}
+function genSection() {
+  const d = clamp((base + segs.length) / 13500, 0, 1), r = rnd(), s1 = rnd() < .5 ? -1 : 1, yv = lastY();
+  const hs = yv > 14000 ? -1 : yv < -14000 ? 1 : s1;
+  const cm = () => 2 + Math.floor(rnd() * 3) + (d > .3 ? 1 : 0);
+  const e = () => Math.floor(rng(22, 45)), h = () => Math.floor(rng(30, 90));
+  if (r < .18) addRoad(15, Math.floor(rng(40, 110)), 15, 0, 0);
+  else if (r < .45) addRoad(e(), h(), e(), s1 * cm(), 0);
+  else if (r < .62) addRoad(e(), h(), e(), 0, hs * pick([25, 40, 55]));
+  else if (r < .74) { const c = cm(); addRoad(25, 35, 25, -s1 * c, 0); addRoad(25, 35, 25, s1 * c, 0); }
+  else if (r < .86) addRoad(e(), h(), e(), s1 * cm(), hs * pick([25, 40]));
+  else if (r < .94) { for (let i = 0; i < 4; i++) addRoad(8, 8, 8, 0, (i % 2 ? -1 : 1) * pick([8, 12, 16])); }
+  else addRoad(30, 20, 30, s1 * (4 + d * 1.5), 0);
+}
+const PROPS = [
+  [['tree', 5], ['pine', 3], ['rock', 1], ['bush', 2]],
+  [['cactus', 4], ['rock', 3], ['bush', 1]],
+  [['pinesnow', 5], ['rock', 2]],
+  [['lamp', 4], ['building', 3]]
+];
+const HW = { tree: .2, pine: .18, pinesnow: .18, rock: .3, bush: .13, cactus: .15, lamp: .08, building: .8, billboard: .75 };
+const BOARDS = [['TURBO', '#e63946'], ['NITRO', '#2a9df4'], ['SPEED', '#f4a300'], ['POSTO 24H', '#2dc653'], ['RALLY', '#9b5de5'], ['CANTO', '#f15bb5'], ['PNEUS', '#ef476f'], ['TOP GEAR', '#06d6a0']];
+function wpick(list) {
+  let t = 0; for (const [, w] of list) t += w;
+  let r = rnd() * t; for (const [n, w] of list) { r -= w; if (r <= 0) return n; }
+  return list[0][0];
+}
+function decorate(a, b) {
+  for (let i = a; i < b; i++) {
+    const s = getSeg(i), z = Math.floor(i / ZL) % 4;
+    if (i === 30) s.cp = 1;
+    if (i > 0 && i % ZL === 0) { s.cp = 2; continue; }
+    if (rnd() < .13) {
+      const t = wpick(PROPS[z]), side = rnd() < .5 ? -1 : 1;
+      const off = t === 'building' ? side * rng(3.2, 5.5) : side * rng(1.35, 3.6);
+      s.sprites.push({ t, off, hw: HW[t], v: rnd() });
+    }
+    if (rnd() < .05) {
+      const t = wpick(PROPS[z]);
+      s.sprites.push({ t, off: (rnd() < .5 ? -1 : 1) * (t === 'building' ? rng(3.2, 5.5) : rng(1.35, 3.6)), hw: HW[t], v: rnd() });
+    }
+    if (i % 90 === 0 && i > 40) {
+      const side = rnd() < .5 ? -1 : 1, bd = pick(BOARDS);
+      s.sprites.push({ t: 'billboard', off: side * rng(1.55, 1.9), hw: HW.billboard, v: rnd(), txt: bd[0], col: bd[1] });
+    }
+    if (i > 50 && i % 48 === 7 && rnd() < .7) {
+      s.sprites.push({ t: 'nitro', off: pick(LANEX), hw: .3, v: rnd(), got: false });
+    }
+  }
+}
+const CARCOL = ['#e63946', '#2a9df4', '#f4c300', '#2dc653', '#f77f00', '#ffffff', '#9b5de5', '#ff6bb5', '#14c4c4', '#b0b6c0'];
+function spawnCars(a, b, minI) {
+  const d = clamp(a / 13500, 0, 1), n = Math.round((b - a) / 50 * (.9 + d * 1.3));
+  for (let k = 0; k < n; k++) {
+    const idx = a + rnd() * (b - a); if (idx < minI) continue;
+    const z = idx * SEG, off = pick(LANEX);
+    if (cars.some(c => Math.abs(c.off - off) < .3 && Math.abs(c.z - z) < 4000)) continue;
+    const tr = rnd(), type = tr < .45 ? 0 : tr < .85 ? 1 : 2;
+    let sp = MAXS * clamp(.3 + rnd() * .55 + d * .12, .3, .95); if (type === 2) sp *= .75;
+    cars.push({ z, zPrev: z, off, base: sp, v: sp, type, col: pick(CARCOL), weave: d > .12 && rnd() < .3 + d * .3, wt: rng(1, 5), tx: null, passed: false, hit: 0 });
+  }
+}
+function ensure() {
+  const bi = Math.floor(position / SEG);
+  if (bi - base > 500) { segs.splice(0, 400); base += 400; }
+  const need = bi + DRAWN + 400;
+  while (base + segs.length < need) {
+    const a = base + segs.length;
+    genSection();
+    decorate(a, base + segs.length);
+    spawnCars(a, base + segs.length, 60);
+  }
+}
+
+/* ---------- estado do jogo ---------- */
+let state = 'menu', paused = false, muted = false, frame = 0, best = 0, newRec = false, overAge = 0;
+let position = 0, speed = 0, playerX = 0, steerV = 0, shake = 0, bounce = 0;
+let timeLeft = 0, cd = 0, bonus = 0, overtakes = 0, combo = 0, comboT = 0, nitroCount = 3, nitroT = 0, cpBonus = 35, cpCount = 0, finished = 0, timeUp = false;
+let particles = [], popups = [], bgx = 0, zoneShown = -1, hitCd = 0;
+try { best = +localStorage.getItem('turboracer_best') || 0; } catch (e) {}
+
+// Entradas locais de teclado + remotas de PeerJS
+const keys = {};
+const remotePad = { l: false, r: false, gas: false, brk: false, nitro: false };
+
+/* ---------- PeerJS + QR Code para Celular na TV ---------- */
+let hostPeer = null;
+let currentRoomCode = '';
+let qrInstance = null;
+let connectedClient = null;
+
+function generateRoomCode() {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+function updateRoomUI(code) {
+  currentRoomCode = code;
+  if (barCodeEl) barCodeEl.textContent = code;
+  if (modalCodeEl) modalCodeEl.textContent = code;
+
+  const controllerUrl = new URL(`controle.html?sala=${code}`, window.location.href).href;
+  if (openCtrlLink) openCtrlLink.href = controllerUrl;
+
+  if (qrContainer) {
+    qrContainer.innerHTML = '';
+    if (typeof window.QRCode !== 'undefined') {
+      qrInstance = new window.QRCode(qrContainer, {
+        text: controllerUrl,
+        width: 196,
+        height: 196,
+        colorDark: '#05070d',
+        colorLight: '#ffffff',
+        correctLevel: window.QRCode.CorrectLevel.M,
       });
-    </script>
-  </body>
+    }
+  }
+}
+
+function initPeerHost() {
+  const code = generateRoomCode();
+  updateRoomUI(code);
+
+  if (typeof window.Peer === 'undefined') return;
+
+  const peer = new window.Peer(`${PEER_PREFIX}${code}`, {
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+      ],
+    },
+  });
+  hostPeer = peer;
+
+  peer.on('open', () => {
+    if (barStatusEl) barStatusEl.textContent = 'Pronto para parear';
+  });
+
+  peer.on('error', (err) => {
+    if (err && err.type === 'unavailable-id') {
+      peer.destroy();
+      initPeerHost();
+    }
+  });
+
+  peer.on('connection', (conn) => {
+    connectedClient = conn;
+    if (barStatusEl) {
+      barStatusEl.textContent = 'Celular Conectado!';
+      barStatusEl.classList.add('connected');
+    }
+    snd('pick');
+    if (qrModalEl) {
+      setTimeout(() => { qrModalEl.classList.add('hidden'); }, 500);
+    }
+
+    conn.on('open', () => {
+      conn.send({ type: 'connected', room: currentRoomCode });
+    });
+
+    conn.on('data', (msg) => {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'input') {
+        remotePad.l = Boolean(msg.l);
+        remotePad.r = Boolean(msg.r);
+        remotePad.gas = Boolean(msg.gas);
+        remotePad.brk = Boolean(msg.brk);
+        if (msg.nitro) tryNitro();
+      } else if (msg.type === 'meta') {
+        if (msg.action === 'start') {
+          if (state === 'menu' || state === 'over') startGame();
+          else if (state === 'play') paused = !paused;
+        } else if (msg.action === 'nitro') {
+          tryNitro();
+        }
+      }
+    });
+
+    conn.on('close', () => {
+      connectedClient = null;
+      if (barStatusEl) {
+        barStatusEl.textContent = 'Celular Desconectado';
+        barStatusEl.classList.remove('connected');
+      }
+      remotePad.l = false;
+      remotePad.r = false;
+      remotePad.gas = false;
+      remotePad.brk = false;
+    });
+  });
+}
+
+function newWorld() {
+  rnd = mulberry((Math.random() * 1e9) | 0);
+  segs = []; base = 0; cars = []; position = 0;
+  addRoad(10, 60, 10, 0, 0); decorate(0, segs.length); spawnCars(0, segs.length, 50);
+  ensure();
+}
+
+function startGame() {
+  initAudio(); newWorld();
+  speed = 0; playerX = 0; steerV = 0; timeLeft = 50; cd = 3.6; bonus = 0; overtakes = 0; combo = 0; comboT = 0; nitroCount = 3; nitroT = 0;
+  cpBonus = 35; cpCount = 0; finished = 0; timeUp = false; particles = []; popups = []; newRec = false; zoneShown = 0; hitCd = 0; shake = 0;
+  state = 'play'; paused = false;
+  qrModalEl.classList.add('hidden');
+}
+
+function toMenu() {
+  state = 'menu'; newWorld(); speed = MAXS * .55; playerX = 0;
+}
+
+const meters = () => Math.floor(position / PX);
+const total = () => Math.floor(meters() / 5) + bonus;
+
+function endGame() {
+  state = 'over'; overAge = 0;
+  const t = total();
+  if (t > best) {
+    best = t; newRec = true;
+    try { localStorage.setItem('turboracer_best', String(t)); } catch (e) {}
+  }
+}
+
+function popup(t, sub, col) {
+  popups.push({ t: 1.7, txt: t, sub: sub || '', col: col || '#ffe14a' });
+  if (popups.length > 2) popups.shift();
+}
+
+function tryNitro() {
+  if (state !== 'play' || paused || cd > 0 || timeUp || nitroT > 0 || nitroCount <= 0) return;
+  nitroCount--; nitroT = 2.6; snd('nitro'); shake = Math.max(shake, 6);
+  if (connectedClient && connectedClient.open) {
+    connectedClient.send({ type: 'vibrate', ms: [40, 60, 80] });
+  }
+}
+
+function inputs() {
+  if (isPreviewMode) {
+    let targetX = 0.42 * Math.sin(frame * 0.015);
+    const pz = position + PLAYERZ;
+    for (const c of cars) {
+      const dz = c.z - pz;
+      if (dz > 0 && dz < 1800 && Math.abs(c.off - targetX) < 0.35) {
+        targetX = c.off > 0 ? c.off - 0.55 : c.off + 0.55;
+        break;
+      }
+    }
+    const steerDiff = targetX - playerX;
+    return {
+      l: steerDiff < -0.06,
+      r: steerDiff > 0.06,
+      gas: speed < MAXS * 0.85,
+      brk: false
+    };
+  }
+  return {
+    l: !!(keys.ArrowLeft || keys.KeyA || remotePad.l),
+    r: !!(keys.ArrowRight || keys.KeyD || remotePad.r),
+    gas: !!(keys.ArrowUp || keys.KeyW || remotePad.gas),
+    brk: !!(keys.ArrowDown || keys.KeyS || remotePad.brk)
+  };
+}
+
+function hitCar(c, behind) {
+  if (hitCd > 0) return;
+  hitCd = .5; combo = 0; shake = 14; snd('crash');
+  if (connectedClient && connectedClient.open) {
+    connectedClient.send({ type: 'vibrate', ms: 90 });
+  }
+  if (behind) {
+    speed = Math.min(speed, c.v * .7);
+    position = Math.max(position - 60, c.z - PLAYERZ - CARLEN - 5);
+  } else {
+    speed *= .8;
+    playerX += (playerX > c.off ? 1 : -1) * .12;
+  }
+  c.hit = .5;
+  for (let i = 0; i < 14; i++) {
+    particles.push({
+      x: W / 2 + (Math.random() - .5) * 160,
+      y: H - 80 - Math.random() * 40,
+      vx: (Math.random() - .5) * 300,
+      vy: -Math.random() * 220,
+      l: .5, m: .5, s: 2 + Math.random() * 2, c: '#ffd27a'
+    });
+  }
+}
+
+function updateCars(dt) {
+  cars.sort((a, b) => b.z - a.z);
+  for (let i = 0; i < cars.length; i++) {
+    const c = cars[i]; c.zPrev = c.z; c.v = c.base; if (c.hit > 0) c.hit -= dt;
+    for (let j = i - 1; j >= 0; j--) {
+      const o = cars[j];
+      if (o.z - c.z > 1100) break;
+      if (Math.abs(o.off - c.off) < .32) { c.v = Math.min(c.v, o.v); break; }
+    }
+    c.z += c.v * dt;
+    if (c.weave) {
+      c.wt -= dt;
+      if (c.wt <= 0) {
+        c.wt = rng(2.5, 6);
+        const t = pick(LANEX);
+        if (Math.abs(t - c.off) > .2 && !cars.some(o => o !== c && Math.abs(o.off - t) < .4 && Math.abs(o.z - c.z) < 2200)) c.tx = t;
+      }
+      if (c.tx !== null) {
+        const dd = c.tx - c.off;
+        c.off += clamp(dd, -.5 * dt, .5 * dt);
+        if (Math.abs(dd) < .01) c.tx = null;
+      }
+    }
+  }
+  cars = cars.filter(c => c.z > position - 5000);
+}
+
+function step() {
+  frame++;
+  const dt = 1 / 60;
+  if (shake > 0) shake *= .9;
+  if (hitCd > 0) hitCd -= dt;
+
+  if (state === 'menu') {
+    const pS = getSeg(Math.floor((position + PLAYERZ) / SEG));
+    position += speed * dt;
+    playerX += (.35 * Math.sin(frame * .012) - playerX) * .02;
+    bgx += pS.curve * (speed / MAXS) * dt * 40;
+    ensure(); updateCars(dt); return;
+  }
+  if (paused) return;
+  if (state === 'over') { overAge++; updPart(dt); return; }
+
+  const inp = inputs(), pSeg = getSeg(Math.floor((position + PLAYERZ) / SEG)), spd = speed / MAXS;
+  const prevPos = position, prevIdx = Math.floor((position + PLAYERZ) / SEG);
+
+  // Contagem
+  if (cd > 0) {
+    const old = Math.ceil(cd); cd -= dt;
+    if (cd > 0 && Math.ceil(cd) !== old && old <= 3) snd('beep');
+    if (cd <= 0) { snd('go'); popup('VAI!', '', '#7dff7a'); }
+  }
+  const racing = cd <= 0 && !timeUp;
+  if (isPreviewMode) {
+    timeLeft = 99999;
+    timeUp = false;
+  } else if (racing) {
+    timeLeft -= dt;
+    if (timeLeft <= 0) { timeLeft = 0; timeUp = true; }
+  }
+
+  // Direção
+  const dx = dt * 2 * spd;
+  let sv = 0; if (inp.l) sv -= 1; if (inp.r) sv += 1;
+  if (cd <= 0 || speed > 0) { playerX += sv * dx; playerX -= dx * spd * pSeg.curve * CENTRI; }
+  steerV += (sv - steerV) * .2;
+  playerX = clamp(playerX, -2.6, 2.6);
+
+  // Velocidade
+  const nitroOn = nitroT > 0;
+  if (nitroOn) nitroT -= dt;
+  let lim = nitroOn ? MAXS * 1.5 : MAXS;
+  if (racing && (inp.gas || nitroOn) && !inp.brk) speed += ACC * (nitroOn ? 2.4 : 1) * dt;
+  else if (inp.brk && cd <= 0) speed += BRK * dt;
+  else speed += DEC * dt;
+
+  const off = Math.abs(playerX) > 1.08;
+  if (off && speed > OFFLIM) speed += OFFDEC * dt;
+  if (!nitroOn && speed > MAXS) speed = Math.max(MAXS, speed - MAXS * .4 * dt);
+  speed = clamp(speed, 0, lim);
+
+  if (timeUp && speed < MAXS * .03) {
+    finished += dt;
+    if (finished > 1.2) { endGame(); return; }
+  }
+
+  position += speed * dt;
+  const curIdx = Math.floor((position + PLAYERZ) / SEG);
+  ensure();
+  updateCars(dt);
+
+  // Checkpoint e Itens
+  for (let i = prevIdx; i <= curIdx; i++) {
+    const s = getSeg(i); if (!s) continue;
+    if (i > prevIdx && s.cp === 2) {
+      timeLeft += cpBonus; bonus += 500; cpCount++;
+      popup('CHECKPOINT', '+' + cpBonus + ' s   +500', '#7dff7a'); snd('cp');
+      cpBonus = Math.max(22, cpBonus - 1);
+    }
+    for (const sp of s.sprites) {
+      if (sp.t === 'nitro') {
+        if (!sp.got && Math.abs(playerX - sp.off) < .32) {
+          sp.got = true; nitroCount = Math.min(5, nitroCount + 1); bonus += 50; snd('pick');
+          popup('+1 NITRO', '+50', '#8fd0ff');
+        }
+      } else if (off && sp.hw && sp.t !== 'nitro' && Math.abs(playerX - sp.off) < sp.hw + .13 && !(sp.t === 'building')) {
+        speed *= .2; shake = 22; snd('crash'); combo = 0;
+        playerX = sp.off > 0 ? sp.off - sp.hw - .3 : sp.off + sp.hw + .3;
+        for (let k = 0; k < 16; k++) {
+          particles.push({
+            x: W / 2 + (Math.random() - .5) * 200,
+            y: H - 70, vx: (Math.random() - .5) * 360,
+            vy: -40 - Math.random() * 120, l: .6, m: .6, s: 3, c: '#d8b384'
+          });
+        }
+        break;
+      }
+    }
+  }
+
+  // Zonas
+  const zi = Math.floor((position + PLAYERZ) / SEG / ZL);
+  if (zi !== zoneShown) { zoneShown = zi; if (zi > 0) popup(ZN[zi % 4], '', '#ffffff'); }
+
+  // Carros
+  if (state === 'play') {
+    const pz0 = prevPos + PLAYERZ, pz1 = position + PLAYERZ;
+    for (const c of cars) {
+      const dz0 = c.zPrev - pz0, dz1 = c.z - pz1;
+      if (Math.abs(dz1) > 9000 && Math.abs(dz0) > 9000) continue;
+      const lat = Math.abs(c.off - playerX);
+      const cross = ((dz0 > 0) !== (dz1 > 0)) || Math.abs(dz1) < CARLEN;
+      if (cross && lat < .28) {
+        hitCar(c, dz0 >= 0);
+      } else if (!c.passed && dz0 > 0 && dz1 <= 0) {
+        c.passed = true; overtakes++;
+        combo = comboT > 0 ? combo + 1 : 1; comboT = 3;
+        const pts = 100 * Math.min(combo, 5); bonus += pts;
+        popup('ULTRAPASSAGEM' + (combo > 1 ? ' x' + combo : ''), '+' + pts, '#ffe14a'); snd('pass');
+      }
+    }
+  }
+  if (comboT > 0) { comboT -= dt; if (comboT <= 0) combo = 0; }
+
+  // Efeitos visuais
+  bgx += pSeg.curve * spd * dt * 40;
+  bounce = (Math.random() - .5) * 3 * spd + (off ? (Math.random() - .5) * 6 : 0);
+  if (off && speed > OFFLIM && frame % 2 === 0) {
+    const sd = Math.random() < .5 ? -1 : 1;
+    particles.push({ x: W / 2 + sd * 100, y: H - 30, vx: sd * (60 + Math.random() * 120), vy: -40 - Math.random() * 120, l: .5, m: .5, s: 3 + Math.random() * 3, c: pSeg.c.g });
+  }
+  if (nitroT > 0 && frame % 1 === 0) {
+    particles.push({ x: W / 2 + (Math.random() < .5 ? -42 : 42), y: H - 38, vx: (Math.random() - .5) * 30, vy: 60 + Math.random() * 80, l: .3, m: .3, s: 5 + Math.random() * 4, c: Math.random() < .5 ? '#6cd0ff' : '#ffffff' });
+  }
+  updPart(dt);
+  for (const p of popups) p.t -= dt;
+  popups = popups.filter(p => p.t > 0);
+  engineUpdate();
+}
+
+function updPart(dt) {
+  for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 240 * dt; p.l -= dt; }
+  particles = particles.filter(p => p.l > 0);
+}
+
+/* ---------- projeção 3D ---------- */
+function project(p, cx, cy, cz) {
+  p.camera.x = (p.world.x || 0) - cx; p.camera.y = p.world.y - cy; p.camera.z = p.world.z - cz;
+  p.screen.scale = CAMD / p.camera.z;
+  p.screen.x = Math.round(W / 2 + p.screen.scale * p.camera.x * W / 2);
+  p.screen.y = Math.round(H / 2 - p.screen.scale * p.camera.y * H / 2);
+  p.screen.w = Math.round(p.screen.scale * ROADW * W / 2);
+}
+function drawSegment(s) {
+  const a = s.p1.screen, b = s.p2.screen, c = s.c;
+  const x1 = a.x, y1 = a.y, w1 = a.w, x2 = b.x, y2 = b.y, w2 = b.w;
+  const r1 = w1 / Math.max(6, 2 * LANES), r2 = w2 / Math.max(6, 2 * LANES);
+  ctx.fillStyle = c.g; ctx.fillRect(0, y2, W, y1 - y2);
+  poly(x1 - w1 - r1, y1, x1 - w1, y1, x2 - w2, y2, x2 - w2 - r2, y2, c.r);
+  poly(x1 + w1 + r1, y1, x1 + w1, y1, x2 + w2, y2, x2 + w2 + r2, y2, c.r);
+  poly(x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2, c.ro);
+  if (c.l) {
+    const l1 = w1 / Math.max(32, 8 * LANES), l2 = w2 / Math.max(32, 8 * LANES), lw1 = w1 * 2 / LANES, lw2 = w2 * 2 / LANES;
+    let lx1 = x1 - w1 + lw1, lx2 = x2 - w2 + lw2;
+    for (let k = 1; k < LANES; k++) {
+      poly(lx1 - l1 / 2, y1, lx1 + l1 / 2, y1, lx2 + l2 / 2, y2, lx2 - l2 / 2, y2, c.l);
+      lx1 += lw1; lx2 += lw2;
+    }
+  }
+  if (s.fog < 1) { ctx.globalAlpha = 1 - s.fog; ctx.fillStyle = c.fog; ctx.fillRect(0, y2, W, y1 - y2); ctx.globalAlpha = 1; }
+}
+
+/* ---------- fundo ---------- */
+function drawBack(P) {
+  const g = ctx.createLinearGradient(0, 0, 0, HZ + 10);
+  g.addColorStop(0, P.skyT); g.addColorStop(1, P.skyB);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (P.night > .02) {
+    ctx.fillStyle = '#fff';
+    for (let k = 0; k < 80; k++) {
+      ctx.globalAlpha = P.night * (.35 + .65 * (((k * 7 + (frame >> 4)) % 5) / 5));
+      ctx.fillRect(((k * 97.3 + bgx * .03) % W + W) % W, (k * 41) % (HZ - 30), k % 9 === 0 ? 2 : 1, k % 9 === 0 ? 2 : 1);
+    }
+    ctx.globalAlpha = 1;
+  }
+  const sx = 610, sy = HZ - 135 + P.night * 20;
+  const rg = ctx.createRadialGradient(sx, sy, 6, sx, sy, 150);
+  rg.addColorStop(0, P.night > .5 ? 'rgba(190,210,255,.7)' : 'rgba(255,246,190,.8)');
+  rg.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = rg; ctx.fillRect(sx - 150, sy - 150, 300, 300);
+  circ(sx, sy, P.night > .5 ? 22 : 30, P.night > .5 ? '#e8efff' : '#fff6c8');
+
+  // Nuvens
+  ctx.fillStyle = '#fff'; ctx.globalAlpha = .6 - .35 * P.night;
+  for (let i = 0; i < 6; i++) {
+    const x = ((i * 230 + bgx * .15) % 1500 + 1500) % 1500 - 250, y = 34 + (i * 47 % 70);
+    for (const [ox, oy, rx, ry] of [[0, 0, 40, 12], [26, -8, 28, 13], [-26, -4, 24, 10], [50, 2, 26, 9]]) {
+      ctx.beginPath(); ctx.ellipse(x + ox, y + oy, rx, ry, 0, 0, 7); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  // Montanhas e colinas
+  const ridge = (off, baseY, amp, col, fr, sd, sharp) => {
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, HZ + 6);
+    for (let x = 0; x <= W; x += 8) {
+      const wx = x + off;
+      const h = amp * (sharp ? (.6 * Math.abs(Math.sin(wx * fr + sd)) + .3 * Math.sin(wx * fr * 2.3 + sd * 2) + .1 * Math.sin(wx * fr * 5.1)) : (.55 + .35 * Math.sin(wx * fr + sd) + .1 * Math.sin(wx * fr * 3.1)));
+      ctx.lineTo(x, baseY - h);
+    }
+    ctx.lineTo(W, HZ + 6); ctx.closePath(); ctx.fill();
+  };
+  ridge(bgx * .5, HZ + 6, 95, P.mtn, .0045, 1, true);
+  ridge(bgx * 1, HZ + 6, 48, P.hill, .007, 3, false);
+
+  if (P.city > .02) {
+    ctx.globalAlpha = P.city;
+    for (let i = -1; i < 22; i++) {
+      const idx = Math.floor((bgx * 1.4) / 42) + i, bx = idx * 42 - bgx * 1.4, bh = 30 + hash(idx * 3.3) * 85, bw = 30 + hash(idx * 5.1) * 10;
+      ctx.fillStyle = '#0b0e2e'; ctx.fillRect(bx, HZ + 6 - bh, bw, bh);
+      ctx.fillStyle = hash(idx * 9.7) > .5 ? '#ffd86b' : '#7fd8ff';
+      for (let wy = 0; wy < 4; wy++) for (let wx = 0; wx < 3; wx++) if (hash(idx * 13 + wy * 3 + wx) > .55) ctx.fillRect(bx + 4 + wx * 9, HZ + 6 - bh + 6 + wy * 14, 4, 5);
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = mixc(P.grassA, P.fog, .45); ctx.fillRect(0, HZ + 6, W, H - HZ);
+}
+
+/* ---------- desenho de carros ---------- */
+function line2(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+function drawCarU(col, type, brake, flame) {
+  const dark = mixc(col, '#000000', .5), mid = mixc(col, '#000000', .22), lite = mixc(col, '#ffffff', .38);
+  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 8, 330, 48, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#0c0c0f'; rrect(-292, -140, 80, 140, 24); ctx.fill(); rrect(212, -140, 80, 140, 24); ctx.fill();
+  ctx.strokeStyle = '#2b2b32'; ctx.lineWidth = 5;
+  for (let k = 0; k < 4; k++) { line2(-286, -120 + k * 30, -218, -120 + k * 30); line2(218, -120 + k * 30, 286, -120 + k * 30); }
+
+  if (type === 2) {
+    const bg = ctx.createLinearGradient(-270, 0, 270, 0); bg.addColorStop(0, '#aab1bb'); bg.addColorStop(.5, '#eef1f5'); bg.addColorStop(1, '#9aa2ad');
+    ctx.fillStyle = bg; rrect(-272, -560, 544, 420, 18); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 6; line2(0, -550, 0, -150);
+    ctx.fillStyle = col; ctx.fillRect(-272, -300, 544, 50);
+    ctx.fillStyle = '#16171b'; ctx.fillRect(-250, -140, 500, 70);
+  } else {
+    const g = ctx.createLinearGradient(0, -230, 0, -50); g.addColorStop(0, lite); g.addColorStop(.3, col); g.addColorStop(1, dark);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-284, -52); ctx.lineTo(284, -52); ctx.quadraticCurveTo(292, -130, 262, -212); ctx.lineTo(-262, -212); ctx.quadraticCurveTo(-292, -130, -284, -52); ctx.closePath(); ctx.fill();
+
+    const top = type === 1 ? -335 : -305, tw = type === 1 ? 172 : 158;
+    ctx.fillStyle = mid; ctx.beginPath(); ctx.moveTo(-222, -208); ctx.lineTo(-tw, top); ctx.lineTo(tw, top); ctx.lineTo(222, -208); ctx.closePath(); ctx.fill();
+    const wg = ctx.createLinearGradient(0, top, 0, -210); wg.addColorStop(0, '#2e4a68'); wg.addColorStop(1, '#0e1824');
+    ctx.fillStyle = wg; ctx.beginPath(); ctx.moveTo(-196, -214); ctx.lineTo(-tw + 24, top + 16); ctx.lineTo(tw - 24, top + 16); ctx.lineTo(196, -214); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.moveTo(-120, -214); ctx.lineTo(-70, top + 16); ctx.lineTo(-30, top + 16); ctx.lineTo(-80, -214); ctx.closePath(); ctx.fill();
+    if (type === 0) {
+      ctx.fillStyle = dark; ctx.fillRect(-276, -244, 552, 20); ctx.fillRect(-286, -266, 16, 62); ctx.fillRect(270, -266, 16, 62);
+      ctx.fillStyle = lite; ctx.fillRect(-276, -244, 552, 5);
+    }
+    ctx.fillStyle = '#16171b'; ctx.beginPath(); ctx.moveTo(-262, -62); ctx.lineTo(262, -62); ctx.lineTo(244, -14); ctx.lineTo(-244, -14); ctx.closePath(); ctx.fill();
+  }
+
+  // Escapamentos
+  ctx.fillStyle = '#9ca3ad'; circ(-110, -34, 26, '#9ca3ad'); circ(110, -34, 26, '#9ca3ad'); circ(-110, -34, 15, '#15161a'); circ(110, -34, 15, '#15161a');
+
+  // Lanternas
+  const ly = type === 2 ? -130 : -185;
+  ctx.fillStyle = brake ? '#ff3a3a' : '#a81414'; rrect(-272, ly, 130, 44, 10); ctx.fill(); rrect(142, ly, 130, 44, 10); ctx.fill();
+  ctx.fillStyle = brake ? '#ffd0d0' : '#d83a3a'; ctx.fillRect(-262, ly + 8, 110, 10); ctx.fillRect(152, ly + 8, 110, 10);
+
+  // Placa
+  ctx.fillStyle = '#f3f3f3'; rrect(-72, type === 2 ? -120 : -150, 144, 40, 6); ctx.fill();
+  ctx.fillStyle = '#223'; ctx.fillRect(-52, type === 2 ? -110 : -140, 104, 6); ctx.fillRect(-40, type === 2 ? -98 : -128, 80, 6);
+
+  if (flame) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const sx of [-110, 110]) {
+      const fl = 60 + Math.random() * 60;
+      const rg = ctx.createRadialGradient(sx, -34, 4, sx, -34, fl + 60);
+      rg.addColorStop(0, 'rgba(140,220,255,.95)'); rg.addColorStop(.5, 'rgba(60,140,255,.5)'); rg.addColorStop(1, 'rgba(40,80,255,0)');
+      ctx.fillStyle = rg; ctx.fillRect(sx - 200, -250, 400, 400);
+    }
+    ctx.restore();
+  }
+}
+
+/* ---------- sprites de pista ---------- */
+let curNight = 0;
+const SPR = {
+  tree(s) {
+    ctx.fillStyle = '#5a3a1e'; ctx.fillRect(-70, -800, 140, 800); ctx.fillStyle = '#3d2713'; ctx.fillRect(10, -800, 60, 800);
+    circ(0, -1250, 560, '#1f7a33'); circ(-330, -1000, 400, '#278f3d'); circ(330, -1000, 400, '#1c6c2d'); circ(-120, -1500, 380, '#38b34c'); circ(120, -1180, 300, '#2f9f45');
+  },
+  pine(s, snow) {
+    ctx.fillStyle = '#4a2f18'; ctx.fillRect(-60, -400, 120, 400);
+    for (let k = 0; k < 4; k++) {
+      const y = -380 - k * 430, w = 620 - k * 130, h = 560;
+      ctx.fillStyle = k % 2 ? '#1c6a34' : '#237a3c'; ctx.beginPath(); ctx.moveTo(0, y - h); ctx.lineTo(w, y); ctx.lineTo(-w, y); ctx.closePath(); ctx.fill();
+      if (snow) {
+        ctx.fillStyle = '#f7fbff'; ctx.beginPath(); ctx.moveTo(0, y - h); ctx.lineTo(w * .62, y - h * .4); ctx.lineTo(-w * .62, y - h * .4); ctx.closePath(); ctx.fill();
+      }
+    }
+  },
+  pinesnow(s) { SPR.pine(s, true); },
+  cactus(s) {
+    ctx.fillStyle = '#2f8f3f'; rrect(-95, -1200, 190, 1200, 90); ctx.fill();
+    rrect(-420, -860, 200, 110, 50); ctx.fill(); rrect(-420, -980, 110, 230, 50); ctx.fill();
+    rrect(220, -720, 200, 110, 50); ctx.fill(); rrect(310, -860, 110, 230, 50); ctx.fill();
+  },
+  rock(s) {
+    ctx.fillStyle = '#8b8f98'; ctx.beginPath(); ctx.moveTo(-420, 0); ctx.lineTo(-320, -420); ctx.lineTo(-80, -640); ctx.lineTo(220, -560); ctx.lineTo(420, -200); ctx.lineTo(460, 0); ctx.closePath(); ctx.fill();
+  },
+  bush(s) { circ(-150, -170, 210, '#2c8a3c'); circ(150, -170, 210, '#2c8a3c'); circ(0, -250, 250, '#38a04a'); },
+  lamp(s) {
+    ctx.fillStyle = '#3a3e4a'; ctx.fillRect(-30, -1800, 60, 1800); ctx.fillRect(-30, -1830, 300, 50);
+    const on = .35 + .65 * curNight;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const rg = ctx.createRadialGradient(250, -1780, 10, 250, -1780, 520);
+    rg.addColorStop(0, 'rgba(255,230,150,' + (.85 * on) + ')'); rg.addColorStop(1, 'rgba(255,200,80,0)');
+    ctx.fillStyle = rg; ctx.fillRect(-300, -2300, 1100, 1100); ctx.restore();
+    circ(250, -1780, 70, '#fff4c0');
+  },
+  building(s) {
+    const h = 2600 + s.v * 3400, w = 900;
+    const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0); g.addColorStop(0, '#1a1e46'); g.addColorStop(1, '#0c0f2c');
+    ctx.fillStyle = g; ctx.fillRect(-w / 2, -h, w, h);
+    ctx.fillStyle = s.v > .5 ? '#ff3da6' : '#35e0ff'; ctx.fillRect(-w / 2, -h, w, 30);
+    for (let r = 0; r < Math.floor(h / 330); r++) for (let c = 0; c < 4; c++) {
+      ctx.fillStyle = hash(r * 7 + c * 3 + s.v * 50) > .45 ? '#ffd86b' : '#1f2550';
+      ctx.fillRect(-w / 2 + 60 + c * 205, -h + 110 + r * 330, 120, 170);
+    }
+  },
+  billboard(s) {
+    ctx.fillStyle = '#3a3e4a'; ctx.fillRect(-500, -900, 70, 900); ctx.fillRect(430, -900, 70, 900);
+    ctx.fillStyle = '#14161c'; rrect(-640, -1750, 1280, 880, 30); ctx.fill();
+    ctx.fillStyle = s.col; rrect(-610, -1720, 1220, 820, 22); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 330px Arial Black, Impact, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(s.txt, 0, -1130, 1160);
+  },
+  nitro(s) {
+    const by = -380 + Math.sin(frame * .12 + s.v * 9) * 50;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const rg = ctx.createRadialGradient(0, by, 20, 0, by, 380);
+    rg.addColorStop(0, 'rgba(120,200,255,.9)'); rg.addColorStop(1, 'rgba(40,120,255,0)');
+    ctx.fillStyle = rg; ctx.fillRect(-400, by -400, 800, 800); ctx.restore();
+    ctx.fillStyle = '#1c7fe0'; rrect(-150, by - 230, 300, 460, 70); ctx.fill();
+    ctx.fillStyle = '#8fd0ff'; rrect(-120, by - 210, 90, 420, 40); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 300px Arial Black, Impact, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('N', 10, by + 105);
+  }
+};
+function drawArch(s) {
+  const w = 2650, h = 2900;
+  ctx.fillStyle = '#2c2f3a'; ctx.fillRect(-w - 70, -h, 140, h); ctx.fillRect(w - 70, -h, 140, h);
+  const ban = s.cp === 1 ? '#1fa84a' : '#e63946';
+  ctx.fillStyle = '#14161c'; ctx.fillRect(-w - 90, -h - 40, 2 * w + 180, 720);
+  ctx.fillStyle = ban; ctx.fillRect(-w - 60, -h - 10, 2 * w + 120, 660);
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 24; i++) ctx.fillRect(-w - 60 + i * ((2 * w + 120) / 24), -h - 10 + ((i % 2) ? 0 : 330), (2 * w + 120) / 24, 330);
+  ctx.fillStyle = '#14161c'; ctx.fillRect(-1500, -h + 90, 3000, 460);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 330px Arial Black, Impact, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(s.cp === 1 ? 'LARGADA' : 'CHECKPOINT', 0, -h + 440, 2900);
+}
+function drawSprites(n, s) {
+  if (s.p1.camera.z <= CAMD) return;
+  const fadeA = n > DRAWN * .82 ? clamp((DRAWN - n) / (DRAWN * .18), 0, 1) : 1;
+  const k = s.p1.screen.scale * W / 2;
+  if (k * 600 > .8) {
+    if (s.cp) drawAt(s.p1.screen.x, s.p1.screen.y, k, s.clip, fadeA, () => drawArch(s));
+    for (const sp of s.sprites) {
+      if (sp.t === 'nitro' && sp.got) continue;
+      const sx = s.p1.screen.x + k * sp.off * ROADW;
+      drawAt(sx, s.p1.screen.y, k, s.clip, fadeA, () => SPR[sp.t](sp));
+    }
+  }
+  for (const c of s.cars) {
+    const pc = (c.z % SEG) / SEG, sc = lerp(s.p1.screen.scale, s.p2.screen.scale, pc), kk = sc * W / 2;
+    const sx = lerp(s.p1.screen.x, s.p2.screen.x, pc) + kk * c.off * ROADW, sy = lerp(s.p1.screen.y, s.p2.screen.y, pc);
+    if (kk * 560 < 1) continue;
+    drawAt(sx, sy, kk, s.clip, fadeA, () => drawCarU(c.col, c.type, c.v < c.base - 1, false));
+  }
+}
+function drawAt(x, y, k, clip, alpha, fn) {
+  ctx.save();
+  if (clip < y) { ctx.beginPath(); ctx.rect(0, 0, W, clip); ctx.clip(); }
+  ctx.translate(x, y); ctx.scale(k, k); ctx.globalAlpha = alpha;
+  fn();
+  ctx.restore();
+}
+
+/* ---------- HUD ---------- */
+function txt(s, x, y, col, al, sz, stroke, font) {
+  ctx.font = (font || 'bold') + ' ' + (sz || 18) + 'px ' + (font ? 'Arial Black, Impact, sans-serif' : 'Courier New');
+  ctx.textAlign = al || 'left'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, (sz || 18) / 5); ctx.strokeStyle = stroke || 'rgba(0,0,0,.65)';
+  ctx.strokeText(s, x, y); ctx.fillStyle = col || '#fff'; ctx.fillText(s, x, y);
+}
+function drawHUD() {
+  if (isPreviewMode) return;
+  txt('PONTOS ' + String(total()).padStart(5, '0'), 14, 28, '#fff', 'left', 20);
+  txt('REC ' + String(Math.max(best, total())).padStart(5, '0'), 14, 50, '#fde68a', 'left', 14);
+  const lowT = timeLeft < 10 && state === 'play' && cd <= 0;
+  txt('TEMPO', W / 2, 24, lowT && ((frame >> 3) & 1) ? '#ff5a5a' : '#fff', 'center', 14);
+  txt(timeLeft.toFixed(1), W / 2, 52, lowT ? '#ff5a5a' : '#ffe14a', 'center', 34, 'rgba(0,0,0,.7)', 'italic bold');
+
+  // Velocímetro
+  const kmh = Math.round(speed / MAXS * 240);
+  txt(String(kmh), W - 92, H - 44, nitroT > 0 ? '#8fd8ff' : '#fff', 'right', 54, 'rgba(0,0,0,.7)', 'italic bold');
+  txt('km/h', W - 86, H - 44, '#ddd', 'left', 16);
+  const bw = 150, bx = W - 14 - bw, by = H - 30;
+  ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(bx, by, bw, 10);
+  ctx.fillStyle = nitroT > 0 ? '#6cd0ff' : (speed / MAXS > .95 ? '#ffd23a' : '#7dff7a');
+  ctx.fillRect(bx, by, bw * clamp(speed / (MAXS * 1.5), 0, 1), 10);
+
+  // Nitro
+  txt('NITRO', 14, H - 38, '#8fd0ff', 'left', 14);
+  for (let i = 0; i < 5; i++) {
+    ctx.fillStyle = i < nitroCount ? '#3aa0ff' : 'rgba(255,255,255,.18)';
+    rrect(14 + i * 26, H - 30, 20, 16, 4); ctx.fill();
+    if (i < nitroCount) { ctx.fillStyle = '#bfe6ff'; ctx.fillRect(18 + i * 26, H - 27, 6, 10); }
+  }
+  txt('ULTRAP. ' + overtakes, 14, H - 52, '#fff', 'left', 13);
+
+  let y = 100;
+  for (const p of popups) {
+    ctx.globalAlpha = clamp(p.t * 2, 0, 1);
+    txt(p.txt, W / 2, y, p.col, 'center', 26, '#000', 'italic bold');
+    if (p.sub) txt(p.sub, W / 2, y + 24, '#fff', 'center', 16);
+    ctx.globalAlpha = 1; y += p.sub ? 58 : 44;
+  }
+  if (cd > 0) {
+    const n = Math.ceil(cd);
+    for (let i = 0; i < 3; i++) circ(W / 2 - 60 + i * 60, 150, 20, n <= 3 - i ? (i === 2 ? '#25d34a' : '#ff2a2a') : '#2a0f0f');
+    txt(n <= 3 ? String(n) : '', W / 2, 235, '#fff', 'center', 90, '#000', 'italic bold');
+  }
+  if (timeUp && state === 'play') txt('TEMPO ESGOTADO!', W / 2, 220, '#ff6b5a', 'center', 44, '#000', 'italic bold');
+}
+function drawPlayer() {
+  const bx = W / 2 + steerV * 5, by = H - 14 + bounce;
+  ctx.save(); ctx.translate(bx, by); ctx.rotate(steerV * .04); ctx.scale(.37, .37);
+  drawCarU('#e8202a', 0, inputs().brk && speed > MAXS * .05, nitroT > 0);
+  ctx.restore();
+}
+
+function render() {
+  const bi = Math.floor(position / SEG), bs = getSeg(bi), bp = (position % SEG) / SEG;
+  const pi = Math.floor((position + PLAYERZ) / SEG), ps = getSeg(pi), pp = ((position + PLAYERZ) % SEG) / SEG;
+  if (!bs || !ps) return;
+  const playerY = lerp(ps.p1.world.y, ps.p2.world.y, pp);
+  const P = ps.c.pal; curNight = P.night;
+  ctx.save();
+  if (shake > .5) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+  drawBack(P);
+  let maxy = H, x = 0, dx = -(bs.curve * bp);
+  for (let n = 0; n < DRAWN; n++) { const s = getSeg(bi + n); if (s) s.cars.length = 0; }
+  for (const c of cars) {
+    const i = Math.floor(c.z / SEG) - bi;
+    if (i >= 0 && i < DRAWN) { const s = getSeg(bi + i); if (s) s.cars.push(c); }
+  }
+  for (let n = 0; n < DRAWN; n++) {
+    const s = getSeg(bi + n);
+    s.fog = 1 / Math.pow(Math.E, (n / DRAWN) * (n / DRAWN) * FOGD);
+    s.clip = maxy;
+    project(s.p1, playerX * ROADW - x, playerY + CAMH, position);
+    project(s.p2, playerX * ROADW - x - dx, playerY + CAMH, position);
+    x += dx; dx += s.curve;
+    if (s.p1.camera.z <= CAMD || s.p2.screen.y >= s.p1.screen.y || s.p2.screen.y >= maxy) continue;
+    drawSegment(s);
+    maxy = s.p1.screen.y;
+  }
+  for (let n = DRAWN - 1; n > 0; n--) { const s = getSeg(bi + n); drawSprites(n, s); }
+
+  const sp = speed / MAXS;
+  if (sp > .85 || nitroT > 0) {
+    ctx.strokeStyle = 'rgba(255,255,255,' + (nitroT > 0 ? .22 : .1) + ')'; ctx.lineWidth = 2;
+    for (let i = 0; i < (nitroT > 0 ? 22 : 8); i++) {
+      const a = hash(i * 3.7 + Math.floor(frame / 2) * .31) * PI * 2, r1 = 140 + hash(i + frame * .1) * 120, r2 = r1 + 90 + hash(i * 9) * 120;
+      line2(W / 2 + Math.cos(a) * r1 * 1.6, HZ + 60 + Math.sin(a) * r1 * .7, W / 2 + Math.cos(a) * r2 * 1.6, HZ + 60 + Math.sin(a) * r2 * .7);
+    }
+  }
+  if (state !== 'menu') drawPlayer();
+  for (const p of particles) { const k = p.l / p.m; ctx.globalAlpha = k * .8; circ(p.x, p.y, p.s * (1.5 - k * .5), p.c); }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  if (!render.vig) {
+    render.vig = ctx.createRadialGradient(W / 2, H / 2, H * .45, W / 2, H / 2, H * .98);
+    render.vig.addColorStop(0, 'rgba(0,0,0,0)'); render.vig.addColorStop(1, 'rgba(0,0,0,.42)');
+  }
+  ctx.fillStyle = render.vig; ctx.fillRect(0, 0, W, H);
+  if (nitroT > 0) {
+    ctx.fillStyle = 'rgba(80,170,255,' + (.08 + .04 * Math.sin(frame * .6)) + ')';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  if (state === 'menu') {
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.translate(W / 2, 118); ctx.rotate(-.03);
+    ctx.font = 'italic bold 76px Arial Black, Impact, sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 12; ctx.strokeStyle = '#0a1a4a'; ctx.strokeText('TURBO RACER', 3, 5);
+    const tg = ctx.createLinearGradient(0, -60, 0, 18); tg.addColorStop(0, '#bfe6ff'); tg.addColorStop(.5, '#3aa0ff'); tg.addColorStop(1, '#1255d6');
+    ctx.fillStyle = tg; ctx.fillText('TURBO RACER', 0, 0);
+    ctx.restore();
+
+    txt('CANTO DO SOSSEGO · ARCADE TV & PC', W / 2, 156, '#fff', 'center', 18);
+    const pulse = 1 + Math.sin(frame * .08) * .04;
+    ctx.save(); ctx.translate(W / 2, 210); ctx.scale(pulse, pulse);
+    ctx.fillStyle = '#e8202a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; rrect(-110, -24, 220, 48, 14); ctx.fill(); ctx.stroke();
+    txt('JOGAR', 0, 9, '#fff', 'center', 28, '#5a0a10');
+    ctx.restore();
+
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(100, 246, 600, 126);
+    txt('PC: Setas/WASD: Direção/Acelera/Freia · ESPAÇO: Nitro', W / 2, 268, '#fff', 'center', 14);
+    txt('TV: Aponte a câmera do celular no QR Code para usar como volante!', W / 2, 291, '#ffe14a', 'center', 14);
+    txt('Ultrapasse carros (+100), pegue NITRO e passe os CHECKPOINTS', W / 2, 311, '#ffe08a', 'center', 14);
+    txt('para ganhar tempo. Evite batidas e sair da pista!', W / 2, 331, '#ffe08a', 'center', 14);
+    txt('Música estilo TOP GEAR do SNES sintetizada em tempo real!', W / 2, 355, '#8fd0ff', 'center', 13);
+    txt('RECORDE: ' + best, W / 2, 400, '#fde68a', 'center', 18);
+    return;
+  }
+
+  drawHUD();
+
+  if (paused) {
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, 0, W, H);
+    txt('JOGO PAUSADO', W / 2, 220, '#fff', 'center', 44, '#000', 'italic bold');
+    txt('P no teclado ou START no celular para continuar', W / 2, 258, '#ddd', 'center', 16);
+  }
+
+  if (state === 'over') {
+    ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(0, 0, W, H);
+    txt('FIM DE JOGO', W / 2, 130, '#ffe14a', 'center', 54, '#000', 'italic bold');
+    txt('Pontos: ' + total(), W / 2, 184, '#fff', 'center', 26);
+    txt(meters() + ' m  |  ' + overtakes + ' ultrapassagens  |  ' + cpCount + ' checkpoints', W / 2, 214, '#cfd8e8', 'center', 15);
+    txt(newRec ? 'NOVO RECORDE!' : 'Recorde: ' + best, W / 2, 256, '#fde68a', 'center', 24);
+    if (overAge > 45) {
+      txt('ENTER / Espaço no PC ou START no celular: jogar de novo', W / 2, 320, '#fff', 'center', 16);
+      txt('ESC: voltar ao menu', W / 2, 346, '#ccc', 'center', 14);
+    }
+  }
+}
+
+/* ---------- entrada local ---------- */
+cv.addEventListener('pointerdown', () => {
+  initAudio(); window.focus(); cv.focus();
+  if (state === 'menu') startGame();
+  else if (state === 'over') { if (overAge > 45) startGame(); }
+  else if (paused) paused = false;
+});
+
+addEventListener('keydown', e => {
+  initAudio();
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].indexOf(e.code) >= 0) e.preventDefault();
+  keys[e.code] = true;
+  if (e.repeat) return;
+
+  if (e.code === 'KeyM') {
+    musicEnabled = !musicEnabled;
+    if (topGearTrack) {
+      if (musicEnabled) topGearTrack.start();
+      else topGearTrack.stop();
+    }
+    btnMusic.textContent = musicEnabled ? 'Música: Turbo Racer ♫' : 'Música: Muda';
+  }
+  if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyN') {
+    if (state === 'play') tryNitro();
+    else if (state === 'menu' && e.code === 'Space') startGame();
+    else if (state === 'over' && overAge > 45 && e.code === 'Space') startGame();
+  }
+  if (state === 'menu') { if (e.code === 'Enter') startGame(); }
+  else if (state === 'over') { if (overAge > 45 && e.code === 'Enter') startGame(); if (e.code === 'Escape') toMenu(); }
+  else if (e.code === 'KeyP' || e.code === 'Escape') paused = !paused;
+});
+
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => {
+  for (const k in keys) keys[k] = false;
+  if (state === 'play') paused = true;
+});
+
+// Botões da Barra TV
+btnToggleQr.addEventListener('click', () => {
+  initAudio();
+  qrModalEl.classList.toggle('hidden');
+});
+btnCloseQr.addEventListener('click', () => {
+  initAudio();
+  qrModalEl.classList.add('hidden');
+  if (state === 'menu') startGame();
+});
+btnMusic.addEventListener('click', () => {
+  initAudio();
+  musicEnabled = !musicEnabled;
+  if (topGearTrack) {
+    if (musicEnabled) topGearTrack.start();
+    else topGearTrack.stop();
+  }
+  btnMusic.textContent = musicEnabled ? 'Música: Turbo Racer ♫' : 'Música: Muda';
+});
+
+/* ---------- inicialização ---------- */
+if (isPreviewMode) {
+  const tvBar = document.getElementById('tv-bar');
+  if (tvBar) tvBar.style.display = 'none';
+  if (qrModalEl) qrModalEl.style.display = 'none';
+  muted = true;
+  musicEnabled = false;
+  state = 'play';
+  cd = 0;
+  timeLeft = 99999;
+  speed = MAXS * 0.75;
+} else {
+  initPeerHost();
+}
+newWorld();
+if (!isPreviewMode) speed = MAXS * .55;
+
+let last = 0, acc = 0;
+function loop(t) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(100, t - last); last = t; acc += dt;
+  while (acc >= 1000 / 60) { acc -= 1000 / 60; step(); }
+  render();
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
 </html>
