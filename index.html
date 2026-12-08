@@ -235,6 +235,7 @@ body.is-preview canvas {
     <button id="btn-mode-toggle" type="button" class="hud-btn">Duração: 2 min</button>
     <button id="btn-toggle-qr" type="button" class="hud-btn">QR Code</button>
     <button id="btn-music" type="button" class="hud-btn">Música: Turbo Racer ♫</button>
+    <button id="btn-fullscreen" type="button" class="hud-btn">Tela Cheia</button>
   </div>
 
   <!-- Modal do QR Code para Celular (Aparece automaticamente ao abrir na TV/PC) -->
@@ -256,6 +257,7 @@ body.is-preview canvas {
 
       <div class="qr-actions">
         <a id="open-ctrl-link" href="controle.html" target="_blank" rel="noopener noreferrer" class="btn-secondary">Abrir Controle</a>
+        <button id="btn-modal-fs" type="button" class="btn-secondary">Tela Cheia</button>
         <button id="btn-close-qr" type="button" class="btn-primary">Jogar Agora</button>
       </div>
     </div>
@@ -280,6 +282,8 @@ const openCtrlLink = document.getElementById('open-ctrl-link');
 const btnToggleQr = document.getElementById('btn-toggle-qr');
 const btnCloseQr = document.getElementById('btn-close-qr');
 const btnMusic = document.getElementById('btn-music');
+const btnFullscreen = document.getElementById('btn-fullscreen');
+const btnModalFs = document.getElementById('btn-modal-fs');
 
 /* ---------- utilidades matematicas ---------- */
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -1491,6 +1495,9 @@ addEventListener('keydown', e => {
     }
     btnMusic.textContent = musicEnabled ? 'Música: Turbo Racer ♫' : 'Música: Muda';
   }
+  if (e.code === 'KeyF') {
+    toggleFullscreen();
+  }
   if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyN') {
     if (state === 'play') tryNitro();
     else if (state === 'menu' && e.code === 'Space') startGame();
@@ -1526,6 +1533,57 @@ btnMusic.addEventListener('click', () => {
   }
   btnMusic.textContent = musicEnabled ? 'Música: Turbo Racer ♫' : 'Música: Muda';
 });
+
+function getFullscreenElement() {
+  return (
+    document.fullscreenElement ||
+    document.webkitFullscreenElement ||
+    document.mozFullScreenElement ||
+    document.msFullscreenElement ||
+    null
+  );
+}
+
+function updateFullscreenButtons() {
+  const isFs = Boolean(getFullscreenElement());
+  const label = isFs ? 'Sair da Tela Cheia' : 'Tela Cheia';
+  if (btnFullscreen) btnFullscreen.textContent = label;
+  if (btnModalFs) btnModalFs.textContent = label;
+}
+
+function toggleFullscreen() {
+  const docEl = document.documentElement;
+  if (getFullscreenElement()) {
+    const exit =
+      document.exitFullscreen ||
+      document.webkitExitFullscreen ||
+      document.mozCancelFullScreen ||
+      document.msExitFullscreen;
+    if (exit) {
+      try {
+        Promise.resolve(exit.call(document)).catch(() => {});
+      } catch (_) {}
+    }
+    return;
+  }
+  const req =
+    docEl.requestFullscreen ||
+    docEl.webkitRequestFullscreen ||
+    docEl.mozRequestFullScreen ||
+    docEl.msRequestFullscreen;
+  if (req) {
+    try {
+      Promise.resolve(req.call(docEl)).catch(() => {});
+    } catch (_) {}
+  }
+}
+
+if (btnFullscreen) btnFullscreen.addEventListener('click', toggleFullscreen);
+if (btnModalFs) btnModalFs.addEventListener('click', toggleFullscreen);
+['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach((ev) => {
+  document.addEventListener(ev, updateFullscreenButtons);
+});
+updateFullscreenButtons();
 
 const btnModeToggle = document.getElementById('btn-mode-toggle');
 if (btnModeToggle) {
