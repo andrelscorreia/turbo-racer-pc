@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Volante Arcade · Turbo Racer — Canto do Sossego</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.4.7/dist/peerjs.min.js"></script>
+
+    <style>
+      :root {
+        --bg-body: #05070d;
+        --panel-bg: #0f172a;
+        --border-subtle: rgba(255, 255, 255, 0.16);
+        --blue-btn: #2563eb;
+        --blue-btn-pressed: #1d4ed8;
+        --red-btn: #dc2626;
+        --red-btn-pressed: #b91c1c;
+        --nitro-btn: #0ea5e9;
+        --nitro-btn-pressed: #0284c7;
+        --gold: #facc15;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+      }
+
+      input {
+        user-select: text;
+        -webkit-user-select: text;
+        touch-action: manipulation;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg-body);
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+        color: #f8fafc;
+        touch-action: none;
+        overscroll-behavior: none;
+      }
+
+      .page-wrap {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: env(safe-area-inset-top, 8px) env(safe-area-inset-right, 14px)
+          env(safe-area-inset-bottom, 10px) env(safe-area-inset-left, 14px);
+        gap: 8px;
+      }
+
+      /* Banner Superior com Status da Conexão */
+      .status-banner {
+        width: 100%;
+        max-width: 820px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        background: #1e293b;
+        border: 2px solid #334155;
+        border-radius: 12px;
+        padding: 8px 16px;
+        min-height: 44px;
+      }
+
+      .status-banner.connected {
+        background: #064e3b;
+        border-color: #34d399;
+      }
+
+      .status-title {
+        font-family: 'Barlow Condensed', sans-serif;
+        font-size: clamp(18px, 3.4vw, 24px);
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        color: #ffffff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .banner-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+
+      .room-label {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 13px;
+        font-weight: 700;
+        color: #facc15;
+        white-space: nowrap;
+      }
+
+      .btn-manual-toggle {
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: #f8fafc;
+        border-radius: 8px;
+        padding: 5px 10px;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      /* Palco do Controle de Corrida */
+      .control-stage {
+        flex: 1;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 0;
+      }
+
+      .racer-body {
+        position: relative;
+        width: min(96vw, 840px);
+        height: min(72vh, 340px);
+        min-height: 230px;
+        background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+        border: 3px solid #334155;
+        border-radius: 40px;
+        box-shadow:
+          0 18px 40px rgba(0, 0, 0, 0.65),
+          inset 0 2px 4px rgba(255, 255, 255, 0.15);
+        display: grid;
+        grid-template-columns: 1.15fr 0.75fr 1.25fr;
+        align-items: center;
+        padding: 14px 22px;
+        gap: 12px;
+      }
+
+      /* Área Esquerda: Direção (Volante / Setas Largas) */
+      .steer-zone {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+      }
+
+      .steer-btn {
+        position: relative;
+        flex: 1;
+        max-width: 130px;
+        height: clamp(100px, 17vw, 150px);
+        background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+        border: 2px solid #475569;
+        border-radius: 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: #f8fafc;
+        cursor: pointer;
+        touch-action: none;
+        box-shadow:
+          0 8px 16px rgba(0, 0, 0, 0.4),
+          inset 0 2px 3px rgba(255, 255, 255, 0.2);
+        transition: transform 0.05s ease, background 0.05s ease;
+      }
+
+      /* Área de toque expandida invisível */
+      .steer-btn::before {
+        content: '';
+        position: absolute;
+        inset: -14px;
+        border-radius: 24px;
+      }
+
+      .steer-btn.pressed {
+        transform: translateY(4px) scale(0.96);
+        background: #3b82f6;
+        border-color: #60a5fa;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+      }
+
+      .steer-arrow {
+        font-size: clamp(34px, 5.5vw, 48px);
+        font-weight: 900;
+        line-height: 1;
+      }
+
+      .steer-label {
+        font-family: 'Barlow Condensed', sans-serif;
+        font-size: clamp(13px, 2vw, 16px);
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        margin-top: 4px;
+        opacity: 0.9;
+      }
+
+      /* Área Central: Logo + START */
+      .center-zone {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        text-align: center;
+      }
+
+      .brand-title {
+        font-family: 'Barlow Condensed', sans-serif;
+        font-size: clamp(18px, 2.6vw, 24px);
+        font-weight: 900;
+        font-style: italic;
+        letter-spacing: 0.06em;
+        color: #38bdf8;
+        line-height: 1;
+      }
+
+      .brand-sub {
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        color: #94a3b8;
+        margin-top: 2px;
+      }
+
+      .btn-start-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .btn-start {
+        width: clamp(60px, 9vw, 84px);
+        height: 24px;
+        border-radius: 12px;
+        border: none;
+        background: linear-gradient(180deg, #475569 0%, #1e293b 100%);
+        box-shadow:
+          0 4px 6px rgba(0, 0, 0, 0.4),
+          inset 0 2px 2px rgba(255, 255, 255, 0.2);
+        cursor: pointer;
+        touch-action: none;
+      }
+
+      .btn-start.pressed {
+        transform: translateY(2px);
+        background: #22c55e;
+      }
+
+      .btn-start-label {
+        font-family: 'Barlow Condensed', sans-serif;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        color: #94a3b8;
+      }
+
+      /* Área Direita: Pedais e Nitro */
+      .pedal-zone {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+      }
+
+      .pedal-col {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        flex: 1;
+        max-width: 110px;
+      }
+
+      .action-btn {
+        position: relative;
+        width: 100%;
+        border-radius: 16px;
+        border: 2px solid rgba(255, 255, 255, 0.2);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: #ffffff;
+        cursor: pointer;
+        touch-action: none;
+        box-shadow:
+          0 6px 12px rgba(0, 0, 0, 0.4),
+          inset 0 2px 3px rgba(255, 255, 255, 0.25);
+        transition: transform 0.05s ease;
+      }
+
+      .action-btn::before {
+        content: '';
+        position: absolute;
+        inset: -14px;
+        border-radius: 20px;
+      }
+
+      .action-btn.pressed {
+        transform: translateY(3px) scale(0.96);
+      }
+
+      /* Botão Grande de Acelerar */
+      .btn-gas {
+        height: clamp(100px, 17vw, 150px);
+        background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+        border-color: #4ade80;
+      }
+      .btn-gas.pressed {
+        background: #16a34a;
+      }
+
+      /* Botão de Freio */
+      .btn-brake {
+        height: clamp(48px, 8vw, 68px);
+        background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+        border-color: #f87171;
+      }
+      .btn-brake.pressed {
+        background: #dc2626;
+      }
+
+      /* Botão de Nitro */
+      .btn-nitro {
+        height: clamp(48px, 8vw, 68px);
+        background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+        border-color: #7dd3fc;
+      }
+      .btn-nitro.pressed {
+        background: #0369a1;
+        box-shadow: 0 0 16px #38bdf8;
+      }
+
+      .btn-main-label {
+        font-family: 'Barlow Condensed', sans-serif;
+        font-size: clamp(16px, 2.4vw, 22px);
+        font-weight: 900;
+        letter-spacing: 0.06em;
+        line-height: 1;
+      }
+
+      .btn-sub-label {
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        opacity: 0.9;
+        margin-top: 2px;
+      }
+
+      /* Modal Manual de Sala */
+      .modal {
+        position: fixed;
+        inset: 0;
+        background: rgba(5, 7, 13, 0.88);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 40;
+      }
+      .modal.hidden {
+        display: none !important;
+      }
+      .modal-card {
+        width: 100%;
+        max-width: 360px;
+        background: #1e293b;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 16px;
+        padding: 22px;
+        text-align: center;
+      }
+      .modal-title {
+        font-family: 'Barlow Condensed', sans-serif;
+        font-size: 26px;
+        font-weight: 800;
+        margin-bottom: 6px;
+      }
+      .modal-desc {
+        font-size: 13px;
+        color: #cbd5e1;
+        margin-bottom: 14px;
+      }
+      .modal-input {
+        width: 100%;
+        padding: 12px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 26px;
+        font-weight: 700;
+        text-align: center;
+        letter-spacing: 0.25em;
+        border-radius: 10px;
+        border: 2px solid #475569;
+        background: #0f172a;
+        color: #facc15;
+        margin-bottom: 14px;
+      }
+      .modal-actions {
+        display: flex;
+        gap: 10px;
+      }
+      .modal-btn {
+        flex: 1;
+        padding: 12px;
+        border-radius: 10px;
+        border: none;
+        font-size: 14px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .modal-btn.primary {
+        background: #22c55e;
+        color: #052e16;
+      }
+      .modal-btn.secondary {
+        background: #334155;
+        color: #f8fafc;
+      }
+
+      .rotate-hint {
+        display: none;
+        font-size: 12px;
+        color: #facc15;
+        text-align: center;
+      }
+      @media (orientation: portrait) and (max-width: 600px) {
+        .rotate-hint {
+          display: block;
+        }
+        .racer-body {
+          width: 96vw;
+          height: auto;
+          padding: 14px 10px;
+          border-radius: 28px;
+          grid-template-columns: 1fr 0.6fr 1fr;
+        }
+        .steer-btn {
+          height: 110px;
+        }
+        .btn-gas {
+          height: 110px;
+        }
+        .btn-brake, .btn-nitro {
+          height: 50px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-wrap">
+      <div id="status-banner" class="status-banner">
+        <div id="status-title" class="status-title">Conectando à TV...</div>
+        <div class="banner-right">
+          <span id="room-label" class="room-label">Sala ----</span>
+          <button id="btn-open-manual" type="button" class="btn-manual-toggle">Trocar Sala</button>
+        </div>
+      </div>
+
+      <div class="rotate-hint">Gire o celular na horizontal (landscape) para jogar com o volante de corrida.</div>
+
+      <!-- Painel Volante Turbo Racer -->
+      <div class="control-stage">
+        <div class="racer-body">
+          <!-- Esquerda: Direção -->
+          <div class="steer-zone">
+            <button id="btn-left" type="button" class="steer-btn" aria-label="Virar para Esquerda">
+              <span class="steer-arrow">◀</span>
+              <span class="steer-label">ESQUERDA</span>
+            </button>
+            <button id="btn-right" type="button" class="steer-btn" aria-label="Virar para Direita">
+              <span class="steer-arrow">▶</span>
+              <span class="steer-label">DIREITA</span>
+            </button>
+          </div>
+
+          <!-- Centro: Marca + START / PAUSA -->
+          <div class="center-zone">
+            <div>
+              <div class="brand-title">TURBO RACER</div>
+              <div class="brand-sub">CANTO DO SOSSEGO</div>
+            </div>
+            <div class="btn-start-wrap">
+              <button id="btn-start" type="button" class="btn-start" aria-label="Start"></button>
+              <span class="btn-start-label">START / PAUSA</span>
+            </div>
+          </div>
+
+          <!-- Direita: Freio, Nitro e Acelerar -->
+          <div class="pedal-zone">
+            <div class="pedal-col">
+              <button id="btn-brake" type="button" class="action-btn btn-brake" aria-label="Freio">
+                <span class="btn-main-label">FREIO</span>
+                <span class="btn-sub-label">PARAR</span>
+              </button>
+              <button id="btn-nitro" type="button" class="action-btn btn-nitro" aria-label="Nitro">
+                <span class="btn-main-label">NITRO</span>
+                <span class="btn-sub-label">TURBO</span>
+              </button>
+            </div>
+            <button id="btn-gas" type="button" class="action-btn btn-gas" aria-label="Acelerar">
+              <span class="btn-main-label">ACELERAR</span>
+              <span class="btn-sub-label">VELOCIDADE</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Código Manual -->
+    <div id="modal-manual" class="modal hidden">
+      <div class="modal-card">
+        <h2 class="modal-title">Conectar ao Turbo Racer</h2>
+        <p class="modal-desc">Digite o código de 4 dígitos exibido na tela da TV ou PC.</p>
+        <input
+          id="input-room-code"
+          class="modal-input"
+          type="tel"
+          inputmode="numeric"
+          maxlength="4"
+          placeholder="1234"
+        />
+        <div class="modal-actions">
+          <button id="btn-cancel-manual" type="button" class="modal-btn secondary">Fechar</button>
+          <button id="btn-confirm-manual" type="button" class="modal-btn primary">Conectar</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        const PEER_PREFIX = 'turboracer-';
+
+        const statusBanner = document.getElementById('status-banner');
+        const statusTitle = document.getElementById('status-title');
+        const roomLabel = document.getElementById('room-label');
+        const modalManual = document.getElementById('modal-manual');
+        const inputRoomCode = document.getElementById('input-room-code');
+        const btnOpenManual = document.getElementById('btn-open-manual');
+        const btnCancelManual = document.getElementById('btn-cancel-manual');
+        const btnConfirmManual = document.getElementById('btn-confirm-manual');
+
+        const btnLeft = document.getElementById('btn-left');
+        const btnRight = document.getElementById('btn-right');
+        const btnGas = document.getElementById('btn-gas');
+        const btnBrake = document.getElementById('btn-brake');
+        const btnNitro = document.getElementById('btn-nitro');
+        const btnStart = document.getElementById('btn-start');
+
+        const padState = {
+          l: false,
+          r: false,
+          gas: false,
+          brk: false,
+          nitro: false,
+        };
+
+        let peer = null;
+        let conn = null;
+        let activeRoom = '';
+
+        function vibrate(ms) {
+          if (navigator.vibrate) {
+            try {
+              navigator.vibrate(ms);
+            } catch (_) {}
+          }
+        }
+
+        function sendInput() {
+          if (conn && conn.open) {
+            conn.send({
+              type: 'input',
+              l: padState.l,
+              r: padState.r,
+              gas: padState.gas,
+              brk: padState.brk,
+              nitro: padState.nitro,
+            });
+          }
+        }
+
+        function sendMeta(action) {
+          if (conn && conn.open) {
+            conn.send({ type: 'meta', action });
+          }
+        }
+
+        // Envio contínuo leve para evitar perda de pacotes
+        setInterval(() => {
+          if (conn && conn.open && (padState.l || padState.r || padState.gas || padState.brk)) {
+            sendInput();
+          }
+        }, 45);
+
+        function bindButton(el, key, vibMs, onDown) {
+          const activePointers = new Set();
+
+          el.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            activePointers.add(e.pointerId);
+            if (el.setPointerCapture) {
+              try { el.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+            el.classList.add('pressed');
+            if (vibMs) vibrate(vibMs);
+            if (key) {
+              padState[key] = true;
+              sendInput();
+            }
+            if (onDown) onDown();
+          });
+
+          const release = (e) => {
+            activePointers.delete(e.pointerId);
+            if (activePointers.size === 0) {
+              el.classList.remove('pressed');
+              if (key && padState[key]) {
+                padState[key] = false;
+                sendInput();
+              }
+            }
+          };
+
+          el.addEventListener('pointerup', release);
+          el.addEventListener('pointercancel', release);
+        }
+
+        bindButton(btnLeft, 'l', 16);
+        bindButton(btnRight, 'r', 16);
+        bindButton(btnGas, 'gas', 22);
+        bindButton(btnBrake, 'brk', 24);
+        bindButton(btnNitro, null, 40, () => {
+          vibrate([30, 40, 50]);
+          sendMeta('nitro');
+        });
+
+        bindButton(btnStart, null, 25, () => {
+          sendMeta('start');
+        });
+
+        function connectToRoom(code) {
+          const clean = String(code || '').replace(/\D/g, '').slice(0, 4);
+          if (clean.length !== 4) {
+            modalManual.classList.remove('hidden');
+            statusTitle.textContent = 'Informe o código da sala (4 dígitos)';
+            return;
+          }
+
+          activeRoom = clean;
+          roomLabel.textContent = `Sala ${clean}`;
+          statusBanner.classList.remove('connected');
+          statusTitle.textContent = `Conectando à sala ${clean}...`;
+          modalManual.classList.add('hidden');
+
+          if (peer) {
+            try { peer.destroy(); } catch (_) {}
+          }
+
+          peer = new window.Peer(undefined, {
+            config: {
+              iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' },
+              ],
+            },
+          });
+
+          peer.on('open', () => {
+            conn = peer.connect(`${PEER_PREFIX}${clean}`, { reliable: false });
+
+            conn.on('open', () => {
+              statusBanner.classList.add('connected');
+              statusTitle.textContent = 'Conectado · Piloto pronto! Acelere!';
+              vibrate([20, 50, 20]);
+            });
+
+            conn.on('data', (msg) => {
+              if (!msg || typeof msg !== 'object') return;
+              if (msg.type === 'vibrate') {
+                vibrate(msg.ms || 50);
+              }
+            });
+
+            conn.on('close', () => {
+              statusBanner.classList.remove('connected');
+              statusTitle.textContent = 'Conexão encerrada. Toque em Trocar Sala.';
+            });
+
+            conn.on('error', () => {
+              statusBanner.classList.remove('connected');
+              statusTitle.textContent = `Não foi possível conectar à sala ${clean}`;
+            });
+          });
+
+          peer.on('error', () => {
+            statusBanner.classList.remove('connected');
+            statusTitle.textContent = `Sala ${clean} não encontrada. Verifique o código.`;
+          });
+        }
+
+        btnOpenManual.addEventListener('click', () => {
+          inputRoomCode.value = activeRoom;
+          modalManual.classList.remove('hidden');
+          inputRoomCode.focus();
+        });
+        btnCancelManual.addEventListener('click', () => {
+          modalManual.classList.add('hidden');
+        });
+        btnConfirmManual.addEventListener('click', () => {
+          connectToRoom(inputRoomCode.value);
+        });
+        inputRoomCode.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') connectToRoom(inputRoomCode.value);
+        });
+
+        // Prevenção de gestos de zoom indesejados no celular
+        ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach((ev) => {
+          document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+        });
+
+        const params = new URLSearchParams(window.location.search);
+        const urlRoom = params.get('sala');
+        if (urlRoom) {
+          connectToRoom(urlRoom);
+        } else {
+          statusTitle.textContent = 'Digite o código da sala para conectar';
+          modalManual.classList.remove('hidden');
+        }
+      })();
+    </script>
+  </body>
+</html>
